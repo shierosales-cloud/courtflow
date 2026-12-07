@@ -2117,6 +2117,40 @@ button,.btn,.lb,.sec,.vbtn,.shot-btn,.pr-save,.lv,.inst button,.drow button,.ses
 /* selection / focus rings are not shadows: keep them */
 .pk.cur{box-shadow:inset 0 0 0 1px var(--acc)!important}
 #settings .srow:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 12%,transparent)!important}
+
+/* v49: Matches Per Player as ranked rows, beside the line-up when there is room (wraps below it on narrow screens) */
+.lgsplit{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.lgsplit>.lgmain{flex:2 1 420px;min-width:0}
+.lgsplit>.lgside{flex:1 1 330px;min-width:0}
+.lgsplit .pcnt{margin:0;padding:10px}
+.pcnt .lbn{margin:2px 0 8px;font-size:.78rem;color:var(--muted)}
+.ppl{display:block;border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:min(60vh,520px);background:var(--panel)}
+.ppl-r{display:grid;grid-template-columns:minmax(0,1fr) 40px 112px 34px 34px;align-items:center;gap:6px;padding:7px 10px;border-top:1px solid var(--border);font-size:.86rem;line-height:1.2}
+.ppl-r:first-child{border-top:0}
+.ppl-h{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--muted);font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px}
+.ppl-r>span:not(.ppl-n),.ppl-d{text-align:center}
+.ppl-n{font-weight:700;min-width:0;display:block;overflow:hidden}
+.ppl-nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppl-sub{display:none;font-weight:500;font-size:.7rem;color:var(--muted);line-height:1.2}
+@media(max-width:520px){
+.ppl-r{grid-template-columns:minmax(0,1fr) 38px 104px;gap:8px}
+.ppl-r>span:nth-child(4),.ppl-r>span:nth-child(5){display:none}
+.ppl-sub{display:block}
+.ppl-w{font-size:.88rem}
+}
+.ppl-d{display:block;min-width:30px;padding:2px 0;border-radius:99px;background:var(--acc);color:#fff;font-weight:800;font-size:.95rem}
+.ppl-w{font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.ppl-r:not(.ppl-h)>span:nth-child(4),.ppl-r:not(.ppl-h)>span:nth-child(5){color:var(--muted);font-size:.8rem}
+
+/* v49: Leaderboard and Ratings: all values centred; only the player's photo + name are left-aligned (headers stay centred) */
+#board table td,#ratings table td{text-align:center!important}
+#board table th,#ratings table th{text-align:center!important}
+#board table td:nth-child(2),#ratings table td.rplayer{text-align:left!important}
+#ratings table td.rplayer{display:flex;align-items:center;justify-content:flex-start}
+#ratings table td.rplayer>span:last-child{text-align:left}
+#board table td:nth-child(2) .pn,#board table td:nth-child(2)>*{justify-content:flex-start;text-align:left}
+
+.upr .upwait{flex:0 0 100%;grid-column:1/-1;width:100%;margin:2px 0 0;font-size:.74rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -2471,6 +2505,25 @@ function nextFor(g,c){
   if(S.lineup.length||S.hadLineup){var ks=lineupElig(g);return ks.length?{kind:'lineup',m:S.lineup[ks[0]],pl:S.lineup[ks[0]].pl.slice(),grp:g,count:ks.length}:null}
   return liveNext(g,c)}
 function eligGroups(c){return ['b','o'].filter(function(g){return !!nextFor(g,c)})}
+/* v49: why a lined-up match can't start yet (players still on another court, OFF, or a free slot) */
+function blockNote(m){if(!m||!m.pl)return '';var on=flat(S.games.filter(Boolean)),bu=m.pl.filter(function(n){return n&&on.indexOf(n)>=0}),off=m.pl.filter(function(n){return n&&S.p[n]&&S.p[n].pa}),r=[];
+  if(bu.length)r.push(bu.join(', ')+(bu.length>1?' are':' is')+' still on court');if(off.length)r.push(off.join(', ')+(off.length>1?' are':' is')+' OFF');if(m.pl.some(function(x){return !x}))r.push('it still needs a player');return r.join('; ')}
+function noMatchWhy(){var out=[];['b','o'].forEach(function(g){var k=gidx(g).filter(function(i){return !lockedM(S.lineup[i])})[0];if(k===undefined)return;var w=blockNote(S.lineup[k]);if(w&&out.indexOf(w)<0)out.push(w)});return out.length?' The next lined-up match can’t start yet: '+out.join(' · ')+'.':''}
+/* When no lined-up match can start but enough free players are waiting, make ONE match from the players who have played fewest / waited longest (never mixing groups) so a court is not left empty. */
+function quickMatch(g,c){
+  if(g!=='b'&&g!=='o')return false;
+  var idle=S.queue.filter(function(n){return S.p[n]&&!S.p[n].pa&&elig(n,g)});if(idle.length<S.size)return false;
+  var C=scount(),tNow=nowMs(),pc=pairCounts(),order=idle.slice().sort(function(a,b){return cmpP(a,b,C,tNow)||a.localeCompare(b)}),banned={};
+  S.hist.slice(0,restW()).forEach(function(h){h.a.concat(h.b).forEach(function(n){banned[n]=1})});
+  var hk=S.lineup.filter(function(m){return m&&m.grp===g&&m.pl&&!lockedM(m)})[0],head={};(hk?hk.pl:[]).forEach(function(n){if(n)head[n]=1});/* prefer players who are not in the next lined-up match, so that match isn't delayed further */
+  var rested=order.filter(function(n){return !banned[n]}),pools=[rested.filter(function(n){return !head[n]}),rested,order.filter(function(n){return !head[n]}),order].filter(function(a,i,arr){return a.length>=S.size&&arr.findIndex(function(b){return b.join()===a.join()})===i});
+  var gt=gcfg(g).t||{},types=(c!==undefined&&S.ct[c]&&S.ct[c]!=='any')?[S.ct[c]]:(gt.rr?['rr']:['mixed','women','men','any'].filter(function(t){return gt[t]}));if(!types.length)types=['any'];
+  var best=null;for(var i=0;i<pools.length&&!best;i++)best=bestMatch(pools[i],types,pc);
+  if(!best||best.pl.length!==S.size||uq(best.pl).length!==S.size||!okType(best.pl,best.t))return false;
+  var nm={t:best.t,pl:best.pl,src:'gen',grp:g,id:newMatchId(),q:++S.qseq,b:'q'+nowMs().toString(36)};if(sepOn())nm.sg=best.sg||sgMaj(best.pl);
+  S.lineup.unshift(nm);S.hadLineup=true;return true}
+/* returns the groups for which a match was made */
+function quickFill(c){var made=[];if(!(S.lineup.length||S.hadLineup))return made;['b','o'].forEach(function(g){if(!nextFor(g,c)&&quickMatch(g,c))made.push(g)});return made}
 var VIC='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6v4h3l4 3V3L5 6H2z"/><path d="M11.5 5.5a3.5 3.5 0 010 5M13.5 3.5a6.5 6.5 0 010 9"/></svg>';
 function vbtn(k,i,extra,label){return '<button type="button" class="vbtn" data-a="say" data-k="'+k+'" data-i="'+i+'"'+(extra||'')+' aria-label="'+label+'" title="'+label+'">'+VIC+'</button>'}
 
@@ -2501,7 +2554,7 @@ function cfJ(x){return x.map(cfNm).join(', and, ')}
 function crtTxt(n,pl){var h=pl.length/2;return 'Court '+n+'. '+cfJ(pl.slice(0,h))+', versus. '+cfJ(pl.slice(h))+'. Please proceed to court '+n+'.'}
 function upTxt(pl){var h=pl.length/2;return 'Up-next. '+cfJ(pl.slice(0,h))+', versus. '+cfJ(pl.slice(h))+'. Players be ready.'}
 function unp(n){return '<span class="unp">'+esc(n)+' '+starsH(lvN(n))+'</span>'}
-function upNextHTML(){var pv=lpreview(),rows=[];['b','o'].forEach(function(g){var i=gidx(g)[0];if(i===undefined)return;var p=pv[i];if(!Array.isArray(p))return;var h=p.length/2;rows.push('<div class="upr"><span class="unl">'+(g==='b'?'Beginner':'Open Skill')+'</span><div class="nb-m upnext-match"><span class="nt a"><em>TEAM A</em>'+p.slice(0,h).map(unp).join('')+'</span><i>VS</i><span class="nt b"><em>TEAM B</em>'+p.slice(h).map(unp).join('')+'</span></div>'+vbtn('l',i,'','Announce the up next match')+'</div>')});
+function upNextHTML(){var pv=lpreview(),rows=[];['b','o'].forEach(function(g){var gi=gidx(g),i=gi[0],va=gi.filter(function(k){return matchValid(S.lineup[k],g)&&!lockedM(S.lineup[k])});if(va.length)i=va[0];if(i===undefined)return;var p=pv[i];if(!Array.isArray(p))return;var h=p.length/2,bn=va.length?'':blockNote(S.lineup[i]);rows.push('<div class="upr"><span class="unl">'+(g==='b'?'Beginner':'Open Skill')+'</span><div class="nb-m upnext-match"><span class="nt a"><em>TEAM A</em>'+p.slice(0,h).map(unp).join('')+'</span><i>VS</i><span class="nt b"><em>TEAM B</em>'+p.slice(h).map(unp).join('')+'</span></div>'+vbtn('l',i,'','Announce the up next match')+(bn?'<p class="lbn upwait">Can’t start yet: '+esc(bn)+'.</p>':'')+'</div>')});
   return '<div class="unx"><h3>Up Next</h3>'+(rows.length?rows.join(''):'<p class="lbn">No match is lined up yet. Tap Add Matches below.</p>')+'</div>'}
 function annTxt(pl){var h=pl.length/2;return cfJ(pl.slice(0,h))+', versus. '+cfJ(pl.slice(h))+'.'}
 /* iPad / iPhone: speech can stay on the device speaker while a Bluetooth speaker is connected. Setting the page's audio session to 'playback' and playing a silent clip
@@ -2617,13 +2670,14 @@ function assignCourt(c,g,startNow){
 /* Every new assignment asks which lineup to use (nothing is remembered). With exactly one eligible lineup it is used automatically. */
 var AC=null,PEND=null;
 function startAssign(c,startNow){
-  AC={c:c,now:startNow!==false};var gs=eligGroups(c);
-  if(gs.length===1){var r=assignCourt(c,gs[0],AC.now);AC=null;CMSG=r.msg;render();return}
+  AC={c:c,now:startNow!==false};var gs=eligGroups(c),qf=false;
+  if(!gs.length){qf=quickFill(c).length>0;if(qf)gs=eligGroups(c)}
+  if(gs.length===1){var r=assignCourt(c,gs[0],AC.now);AC=null;CMSG=r.msg+(qf&&r.ok?' No lined-up match was ready, so it was made from the players waiting longest.':'');render();return}
   openAssign('');render()}
 function openAssign(note){
   var d=$('#adlg'),c=AC.c,gs=eligGroups(c),h='<h2 id="atitle">Use Court '+(c+1)+'</h2>';
   if(note)h+='<p class="amsg" role="alert">'+esc(note)+'</p>';
-  if(!gs.length)h+='<p class="lbn">No eligible matches are currently available in either lineup. Add players, generate matches or wait for players to finish.</p>';
+  if(!gs.length)h+='<p class="lbn">No eligible matches are currently available in either lineup.'+esc(noMatchWhy())+' Add players, generate matches or wait for players to finish.</p>';
   else{h+='<p class="lbn">Choose which lineup supplies the next match for this court. You choose again every time.</p>';
     gs.forEach(function(g){var x=nextFor(g,c),n=x&&x.pl,hh=n?n.length/2:0;
       h+='<button type="button" class="apick g'+g+'" data-as="'+g+'"><b>'+(g==='b'?'Beginner Match Lineup':'Open Skill Match Lineup')+'</b><small>'+(x&&x.count?x.count+(x.count===1?' match':' matches')+' ready':'Next match from the player queue')+'</small>'+(n?'<small>'+n.slice(0,hh).map(esc).join(' &amp; ')+' vs '+n.slice(hh).map(esc).join(' &amp; ')+'</small>':'')+'</button>'})}
@@ -3007,7 +3061,7 @@ function groupHTML(g,nxt,fl,tyo,sfx){
   var man='<div class="lrow"><select id="lt-'+g+'" aria-label="Match type">'+tyo(S.lt||'any')+'</select><button class="sec" data-a="dlg" data-i="-1" data-g="'+g+'">Set Up a Match Manually</button></div>';
   var list=idx.length?'<ol data-g="'+g+'">'+idx.map(function(i,pos){return gameCard(S.lineup[i],i,pos,idx.length,nxt,fl,tyo)}).join('')+'</ol>':'<p class="empty-q">No '+GL[g]+' matches lined up yet.</p>';
   if(idx.length)list+='<button class="link2" data-a="lclearg" data-g="'+g+'">Clear '+GL[g]+' Line-Up ('+idx.length+')</button>';
-  return '<section class="lgrp g'+g+'">'+head+'<div class="lgbody">'+gen+sgWarnHTML()+man+lcounts(g)+list+'</div></section>'}
+  return '<section class="lgrp g'+g+'">'+head+'<div class="lgbody">'+gen+sgWarnHTML()+man+(function(side){return side?'<div class="lgsplit"><div class="lgmain">'+list+'</div><div class="lgside">'+side+'</div></div>':list})(lcounts(g))+'</div></section>'}
 function lineup(){
   var fl=FLASH;FLASH=-1;var sfx=S.size===4?' Doubles':' Singles',tyo=function(sv){return Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(sv===k?' selected':'')+'>'+TL[k]+sfx+'</option>'}).join('')},nxt=[];
   ['b','o'].forEach(function(g){var ks=lineupElig(g);if(ks.length)nxt.push(ks[0])});
@@ -3284,8 +3338,8 @@ function mcard(m,idx,tot){var t=function(a,k){var w=m.w===k.toUpperCase();return
   var mid=m.s?'<div class="mid"><span class="'+(m.w==='A'?'wn':'')+'">'+m.s[0]+'</span><i>–</i><span class="'+(m.w==='B'?'wn':'')+'">'+m.s[1]+'</span></div>':'<span class="vsb">vs</span>';
   return '<li class="mc"><div class="mh"><b>Match '+tot+'</b><span class="chip">Court '+m.c+'</span>'+(m.g?'<span class="chip">'+GL[m.g]+'</span>':'')+(m.t==='rr'?'<span class="chip">Round Robin</span>':'')+(idx===0?'<span class="chip nw">Latest</span>':'')+'</div><div class="mu">'+t(m.a,'a')+mid+t(m.b,'b')+'</div></li>'}
 function lcounts(g){var C=scount(),act=activeNames().filter(function(n){return !g||elig(n,g)});if(!act.length)return '';
-  var k=act.slice().sort(function(a,b){return sc0(C,b).d-sc0(C,a).d||a.localeCompare(b)}),v=k.map(function(n){return sc0(C,n).d}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v);
-  return '<div class="pcnt"><b>Matches Per Player</b><p class="lbn">Completed matches this session. Live and upcoming matches are shown in small print. '+(lo===hi?'Everyone has completed '+lo+(lo===1?' match.':' matches.'):'Players have completed '+lo+' to '+hi+' matches.')+'</p><div class="pcg">'+k.map(function(n){var c=sc0(C,n),ms=waitActive(n,nowMs()),mins=Math.floor(ms/60000),secs=Math.floor(ms/1000)%60,wt=fmtWt(ms);return '<div class="pcard" title="'+c.u+' upcoming, '+c.o+' ongoing, '+c.d+' completed"><div class="pcard-head"><strong>'+esc(n)+'</strong></div><div class="pcard-main"><div class="pcm"><i>Completed</i><strong class="pcv">'+c.d+'</strong></div><div class="pcw pcard-wait"><i>Waiting</i><strong class="pcv lw" data-wp="'+esc(n)+'">'+wt+'</strong></div></div><div class="pcard-stats"><span><i>Live</i><b>'+c.o+'</b></span><span><i>Up next</i><b>'+c.u+'</b></span></div></div>'}).join('')+'</div></div>'}
+  var now0=nowMs(),wms={};act.forEach(function(n){wms[n]=waitActive(n,now0)});var k=act.slice().sort(function(a,b){return sc0(C,b).d-sc0(C,a).d||wms[b]-wms[a]||a.localeCompare(b)}),v=k.map(function(n){return sc0(C,n).d}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v);
+  return '<div class="pcnt"><b>Matches Per Player</b><p class="lbn">Most completed matches first, then longest waiting. '+(lo===hi?'Everyone has completed '+lo+(lo===1?' match.':' matches.'):'Players have completed '+lo+' to '+hi+' matches.')+'</p><div class="ppl" role="table" aria-label="Matches per player"><div class="ppl-r ppl-h" role="row"><span>Player</span><span>Done</span><span>Waiting</span><span>Live</span><span>Next</span></div>'+k.map(function(n){var c=sc0(C,n),wt=fmtWt(waitActive(n,nowMs()));return '<div class="ppl-r" role="row" title="'+c.d+' completed, '+c.o+' live, '+c.u+' upcoming"><span class="ppl-n"><span class="ppl-nm">'+esc(n)+'</span><small class="ppl-sub">Live '+c.o+' · Next '+c.u+'</small></span><strong class="ppl-d">'+c.d+'</strong><span class="ppl-w lw" data-wp="'+esc(n)+'">'+wt+'</span><span>'+c.o+'</span><span>'+c.u+'</span></div>'}).join('')+'</div></div>'}
 function dlgOpts(grp){return present().filter(function(n){return S.p[n]&&elig(n,grp)})}
 function dlgSelects(grp,t,pre){var q=dlgOpts(grp),C=scount(),on={};S.games.forEach(function(x,k){if(x)x.forEach(function(n){on[n]=k+1})});var h=S.size/2,html='';
   for(var k=0;k<S.size;k++){if(k===0||k===h)html+='<div class="dtm '+(k?'b':'a')+'">Team '+(k?'B':'A')+'</div>';
@@ -3710,12 +3764,12 @@ function board(){
 }
 function seg(label,items){return '<div class="grp"><span>'+label+'</span><div class="seg">'+items+'</div></div>'}
 /* Auto-queue only fills a court by itself when exactly ONE lineup has an eligible match. If both do, the court waits for the organizer's choice. */
-function autofill(){if(!S.auto||!S.sess)return;S.games.forEach(function(g,i){if(!g&&!S.em[i]){var gs=eligGroups(i);if(gs.length===1)assignCourt(i,gs[0],false)}})}
+function autofill(){if(!S.auto||!S.sess)return;S.games.forEach(function(g,i){if(!g&&!S.em[i]){var gs=eligGroups(i);if(!gs.length){quickFill(i);gs=eligGroups(i)}if(gs.length===1)assignCourt(i,gs[0],false)}})}
 function cardBody(pvs,pk,i){
   var line=function(g){var n=pvs[g].pl,h=n.length/2;return '<p class="apv"><b>'+GL[g]+':</b> '+n.slice(0,h).map(esc).join(' &amp; ')+' vs '+n.slice(h).map(esc).join(' &amp; ')+' '+vbtn('n',i,' data-g="'+g+'" data-c="'+i+'"','Announce the up next '+GL[g]+' match')+'</p>'};
   if(pk.length===1)return '<p class="nu">Up-Next · '+GL[pk[0]]+' '+vbtn('n',i,' data-g="'+pk[0]+'" data-c="'+i+'"','Announce the up next match')+'</p>'+mu(pvs[pk[0]].pl,{d:1,e:(pvs[pk[0]].m&&S.lineup.indexOf(pvs[pk[0]].m)>=0)?{k:'u',i:S.lineup.indexOf(pvs[pk[0]].m)}:null});
   if(pk.length===2)return '<p class="nu">Both lineups have a match ready. Tap Use Court to choose which one.</p>'+pk.map(line).join('');
-  return '<p>'+((S.lineup.length||S.hadLineup)?'No eligible matches are currently available.':esc(short(S.ct[i]||'any')))+'</p>'}
+  return '<p>'+((S.lineup.length||S.hadLineup)?'No eligible matches are currently available.'+esc(noMatchWhy()):esc(short(S.ct[i]||'any')))+'</p>'}
 function openStats(n){
   var p=S.p[n];if(!p)return;var C=scount(),c=sc0(C,n),ma={},op={};
   S.hist.forEach(function(m){var A=m.a.indexOf(n)>=0,B=m.b.indexOf(n)>=0;if(!A&&!B)return;(A?m.a:m.b).forEach(function(x){if(x!==n)ma[x]=(ma[x]||0)+1});(A?m.b:m.a).forEach(function(x){op[x]=(op[x]||0)+1})});
@@ -3756,7 +3810,7 @@ function render(){
     R('Courts','Number of courts available for this session.',G('<button data-a="courts" data-v="-1" aria-label="Fewer courts">−</button><b>'+S.courts+'</b><button data-a="courts" data-v="1" aria-label="More courts">+</button>','settings-stepper'),0,'setting-courts')+
     R('Format','Choose singles or doubles play.',G(b('fmt',4,'Doubles',S.size===4)+b('fmt',2,'Singles',S.size===2)),0,'setting-format')+
     R('Match Mode',HINT[S.mode]||HINT.balanced,G([['balanced','SmartFlow'],['line','FIFO'],['skill','Skill Match'],['record','Win/Loss']].map(function(m){return b('mode',m[0],m[1],S.mode===m[0])}).join(''),'settings-mode-options')+skillSubHTML(),3,'setting-mode')+
-    R('Partner Rotation','Strict: every player partners with every other player before any pair plays together again (works in all four Match Modes). Standard: repeated partners are only discouraged. Strict may let a player wait slightly longer when it avoids a repeat partner.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-rot')+
+    R('Partner Rotation','Strict: every player partners with every other player before any pair plays together again (works in all four Match Modes). Standard: repeated partners are only discouraged. Strict may let a player wait slightly longer when it avoids a repeat partner.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-mode setting-rot')+
     R('Match Time','Minutes per game. Set to 0 to turn the timer off.','<input id="mins" type="number" inputmode="numeric" min="0" max="120" value="'+S.mins+'" aria-label="Match time in minutes, 0 turns the timer off">',0,'setting-time')+
     R('Voice','Choose the voice used for match announcements.','<div class="voicebox"><select id="vsel" aria-label="Voice source"><option value="offline"'+(voiceMode()==='offline'?' selected':'')+'>Natural voice (offline after first download)</option><option value="device"'+(voiceMode()==='device'?' selected':'')+'>Device voice (system voice)</option></select><div id="vstat" class="vsl2">'+esc(VST)+'</div></div>',3,'setting-voice');
   var h=S.size/2,html='';
