@@ -2151,6 +2151,12 @@ button,.btn,.lb,.sec,.vbtn,.shot-btn,.pr-save,.lv,.inst button,.drow button,.ses
 #board table td:nth-child(2) .pn,#board table td:nth-child(2)>*{justify-content:flex-start;text-align:left}
 
 .upr .upwait{flex:0 0 100%;grid-column:1/-1;width:100%;margin:2px 0 0;font-size:.74rem;color:var(--muted)}
+
+/* v49: text on every button is centred (horizontally and vertically). Accordion headers (.gxh) and the Pick-player rows (.pk) keep their title-left / value-right layout. */
+button:not(.gxh):not(.pk),input[type=button],input[type=submit]{text-align:center}
+button:not(.gxh):not(.pk):not(.apick){justify-content:center}
+.fsb,.ed,.sn,.sx,.x{justify-content:center!important;align-items:center;text-align:center!important}
+.apick{text-align:center}
 </style>
 </head>
 <body>
