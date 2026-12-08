@@ -2125,7 +2125,7 @@ button,.btn,.lb,.sec,.vbtn,.shot-btn,.pr-save,.lv,.inst button,.drow button,.ses
 .lgsplit .pcnt{margin:0;padding:10px}
 .pcnt .lbn{margin:2px 0 8px;font-size:.78rem;color:var(--muted)}
 .ppl{display:block;border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:min(60vh,520px);background:var(--panel)}
-.ppl-r{display:grid;grid-template-columns:minmax(0,1fr) 40px 112px 34px 34px;align-items:center;gap:6px;padding:7px 10px;border-top:1px solid var(--border);font-size:.86rem;line-height:1.2}
+.ppl-r{display:grid;grid-template-columns:minmax(0,1fr) 86px 40px 112px 34px 34px;align-items:center;gap:6px;padding:7px 10px;border-top:1px solid var(--border);font-size:.86rem;line-height:1.2}
 .ppl-r:first-child{border-top:0}
 .ppl-h{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--muted);font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px}
 .ppl-r>span:not(.ppl-n),.ppl-d{text-align:center}
@@ -2133,14 +2133,16 @@ button,.btn,.lb,.sec,.vbtn,.shot-btn,.pr-save,.lv,.inst button,.drow button,.ses
 .ppl-nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ppl-sub{display:none;font-weight:500;font-size:.7rem;color:var(--muted);line-height:1.2}
 @media(max-width:520px){
-.ppl-r{grid-template-columns:minmax(0,1fr) 38px 104px;gap:8px}
-.ppl-r>span:nth-child(4),.ppl-r>span:nth-child(5){display:none}
+.ppl-r{grid-template-columns:minmax(0,1fr) 62px 38px 96px;gap:6px}
+.ppl-r>span:nth-child(5),.ppl-r>span:nth-child(6){display:none}
+.ppl-lv .stars{font-size:.62rem;letter-spacing:-.02em}
 .ppl-sub{display:block}
 .ppl-w{font-size:.88rem}
 }
 .ppl-d{display:block;min-width:30px;padding:2px 0;border-radius:99px;background:var(--acc);color:#fff;font-weight:800;font-size:.95rem}
 .ppl-w{font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
-.ppl-r:not(.ppl-h)>span:nth-child(4),.ppl-r:not(.ppl-h)>span:nth-child(5){color:var(--muted);font-size:.8rem}
+.ppl-r:not(.ppl-h)>span:nth-child(5),.ppl-r:not(.ppl-h)>span:nth-child(6){color:var(--muted);font-size:.8rem}
+.ppl-lv{text-align:center;white-space:nowrap;line-height:1}.ppl-lv .stars{font-size:.7rem}
 
 /* v49: Leaderboard and Ratings: all values centred; only the player's photo + name are left-aligned (headers stay centred) */
 #board table td,#ratings table td{text-align:center!important}
@@ -2157,6 +2159,28 @@ button:not(.gxh):not(.pk),input[type=button],input[type=submit]{text-align:cente
 button:not(.gxh):not(.pk):not(.apick){justify-content:center}
 .fsb,.ed,.sn,.sx,.x{justify-content:center!important;align-items:center;text-align:center!important}
 .apick{text-align:center}
+
+/* v52: Most Improved inside the Ratings tab */
+#ratings .mi-win{display:flex;align-items:center;gap:12px;margin:4px 0 12px;padding:12px 14px;border:2px solid #d4a92d;border-radius:14px;background:color-mix(in srgb,#f4cf57 18%,var(--panel))}
+#ratings .mi-win .mi-ic{font-size:2rem;line-height:1}
+#ratings .mi-win small{display:block;font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+#ratings .mi-win b{font:700 1.5rem 'Barlow Condensed',sans-serif;overflow-wrap:anywhere}
+#ratings .mi-win .mi-d{margin-left:auto;font:700 1.9rem 'Barlow Condensed',sans-serif;color:var(--good)}
+#ratings tr.mi1 td{background:color-mix(in srgb,#E3B72F 26%,transparent);font-weight:700}
+#ratings tr.mi2 td{background:color-mix(in srgb,#9AA7B0 24%,transparent);font-weight:700}
+#ratings tr.mi3 td{background:color-mix(in srgb,#C8874C 22%,transparent);font-weight:700}
+#ratings tr.mi1 td:first-child{box-shadow:inset 6px 0 #E3B72F}#ratings tr.mi2 td:first-child{box-shadow:inset 5px 0 #9AA7B0}#ratings tr.mi3 td:first-child{box-shadow:inset 5px 0 #C8874C}
+#ratings table td.mipl{text-align:left!important}
+#ratings .mip{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+#ratings .tie{font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+@media(max-width:480px){#ratings .mi-win b{font-size:1.25rem}#ratings .mi-win .mi-d{font-size:1.5rem}}
+/* v52: colour-coded rating guide on the registration link (same colours as the Players tab guide) */
+.pr-band{--bc:#6FB1C9;margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-left:5px solid var(--bc);border-radius:12px;background:var(--panel)}
+.pr-band.b1{--bc:#3FA7C9}.pr-band.b2{--bc:#2E9E6B}.pr-band.b3{--bc:#8DBB3C}.pr-band.b4{--bc:#E3A32F}.pr-band.b5{--bc:#E0782F}.pr-band.b6{--bc:#C2432F}
+.pr-band .prh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pr-band .prh b{font:700 1.25rem 'Barlow Condensed',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.pr-band .prh span{color:var(--muted);font-size:.85rem;font-weight:600}
+.pr-band p b{color:var(--ink);font-size:.82rem}
 </style>
 </head>
 <body>
@@ -2171,7 +2195,7 @@ button:not(.gxh):not(.pk):not(.apick){justify-content:center}
 <section id="p-play"><div id="stats"></div><div id="courtwrap"><div class="cwh"><h2>Courts</h2><button type="button" class="fsb" data-a="fs"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Full Screen</button><button type="button" class="fsb fsx" data-a="fsx"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"/></svg>Exit Full Screen</button></div><div id="cmsg" role="status" aria-live="polite"></div><section id="courts" aria-label="Courts"></section><section id="upnext" aria-label="Up Next"></section><div id="nextbar" aria-live="polite"></div></div><div id="sched"></div><section id="lineup" aria-label="Match line-up"></section></section>
 <aside id="p-players" hidden>
 <h2 id="qh">Players Line Up</h2><div id="qsum"></div>
-<div class="bulk-tools"><button type="button" class="lv" data-a="bulkline">Bulk Upload Players</button><button type="button" class="lv" data-a="dupreport">Export DUPR Match Report (CSV)</button><input id="lineup-csv" type="file" accept=".csv,text/csv" hidden></div><form id="f"><input id="in" placeholder="Name, or several separated by commas" autocomplete="off" aria-label="Player name"><select id="sk" aria-label="Skill level"><option value="1">Newbie (2.0)</option><option value="2">Novice (2.5)</option><option value="3" selected>Low Intermediate (3.0)</option><option value="4">High Intermediate (3.5)</option><option value="5">Advanced (4.0)</option><option value="6">Expert (4.5–5.0)</option></select><select id="gd" aria-label="Gender"><option value="">No Gender</option><option value="M">Man</option><option value="W">Woman</option></select><button>Add</button></form>
+<div class="bulk-tools"><button type="button" class="lv" data-a="bulkline">Bulk Upload Players</button><button type="button" class="lv" data-a="dupreport">Export DUPR Match Report (CSV)</button><input id="lineup-csv" type="file" accept=".csv,text/csv" hidden></div><form id="f"><input id="in" placeholder="Name, or several separated by commas" autocomplete="off" aria-label="Player name"><select id="sk" aria-label="Skill level"><option value="1">Newbie (1.0)</option><option value="2">Novice (1.5)</option><option value="3" selected>Low Intermediate (2.5)</option><option value="4">High Intermediate (3.5)</option><option value="5">Advanced (4.5)</option><option value="6">Expert (5.5)</option><option value="7">Professional (6.0)</option></select><select id="gd" aria-label="Gender"><option value="">No Gender</option><option value="M">Man</option><option value="W">Woman</option></select><button>Add</button></form>
 <div id="msg" aria-live="polite"></div>
 <div id="queue" class="tbw" aria-labelledby="qh"></div>
 <div id="scale"></div>
@@ -2207,22 +2231,22 @@ var KEY='pb-queue-v2:'+(USER?USER.id:'none');
 var S={courts:2,size:4,stay:true,mode:'line',queue:[],games:[null,null],sched:[],p:{}};
 var POST_PHONES={},POST_PHONE_LOADING=false,POST_PHONE_LOADED=false;
 try{var raw=USER?localStorage.getItem(KEY):null;if(USER&&!raw){try{var lg=localStorage.getItem('pb-queue-v2');if(lg&&!localStorage.getItem('cf-legacy-used')){raw=lg;localStorage.setItem('cf-legacy-used','1')}}catch(e){}}if(raw){var o=JSON.parse(raw);if(o&&Array.isArray(o.queue)&&Array.isArray(o.games))S=o}}catch(e){}
-S.sched=S.sched||[];S.p=S.p||{};S.mode=S.mode||'line';S.ends=S.ends||[];S.ct=S.ct||[];S.sc=S.sc||[];S.hist=S.hist||[];S.auto=false;S.stay=false;S.hd=S.hd||[];S.lineup=S.lineup||[];S.lt=S.lt||'any';S.start='manual';S.delay=S.delay||60;S.mt=S.mt||'any';S.em=S.em||[];S.tab=S.tab||'play';S.sessions=S.sessions||[];if(S.sess===undefined)S.sess=(S.queue.length||S.hist.length||S.games.some(Boolean))?{name:'Session 1',start:Date.now()}:null;S.roster=S.roster||[];S.memberTags=S.memberTags||{};S.analyticsRange=S.analyticsRange==='monthly'?'monthly':'weekly';S.analyticsFrom=typeof S.analyticsFrom==='string'?S.analyticsFrom:'';S.analyticsTo=typeof S.analyticsTo==='string'?S.analyticsTo:'';S.analyticsDate='';S.gen=S.gen||{n:12,t:{mixed:true,women:true,men:true,any:false}};S.genb=S.genb||{n:4,t:{mixed:false,women:false,men:false,any:true}};S.view='home';S.htab='create';if(['play','players','directory','board','ratings','hist'].indexOf(S.tab)<0)S.tab='play';S.edit=null;S.lineup=S.lineup.map(function(x){return typeof x==='string'?{t:x}:x});if(S.mins==null)S.mins=15;delete S.shrs;delete S.shrsAt;var armed=false,rresetArmed=false;var LV={1:'Newbie',2:'Novice',3:'Low Intermediate',4:'High Intermediate',5:'Advanced',6:'Expert'},LS={1:'2.0+',2:'2.5+',3:'3.0+',4:'3.5+',5:'4.0+',6:'4.5+'};
+S.sched=S.sched||[];S.p=S.p||{};S.mode=S.mode||'line';S.ends=S.ends||[];S.ct=S.ct||[];S.sc=S.sc||[];S.hist=S.hist||[];S.auto=false;S.stay=false;S.hd=S.hd||[];S.lineup=S.lineup||[];S.lt=S.lt||'any';S.start='manual';S.delay=S.delay||60;S.mt=S.mt||'any';S.em=S.em||[];S.tab=S.tab||'play';S.sessions=S.sessions||[];if(S.sess===undefined)S.sess=(S.queue.length||S.hist.length||S.games.some(Boolean))?{name:'Session 1',start:Date.now()}:null;S.roster=S.roster||[];S.memberTags=S.memberTags||{};S.analyticsRange=S.analyticsRange==='monthly'?'monthly':'weekly';S.analyticsFrom=typeof S.analyticsFrom==='string'?S.analyticsFrom:'';S.analyticsTo=typeof S.analyticsTo==='string'?S.analyticsTo:'';S.analyticsDate='';S.gen=S.gen||{n:12,t:{mixed:true,women:true,men:true,any:false}};S.genb=S.genb||{n:4,t:{mixed:false,women:false,men:false,any:true}};S.view='home';S.htab='create';if(['play','players','directory','board','ratings','hist'].indexOf(S.tab)<0)S.tab='play';S.edit=null;S.lineup=S.lineup.map(function(x){return typeof x==='string'?{t:x}:x});if(S.mins==null)S.mins=15;delete S.shrs;delete S.shrsAt;var armed=false,rresetArmed=false;var LV={1:'Newbie',2:'Novice',3:'Low Intermediate',4:'High Intermediate',5:'Advanced',6:'Expert',7:'Professional'},LS={1:'1.0+',2:'1.5+',3:'2.5+',4:'3.5+',5:'4.5+',6:'5.5+',7:'6.0'};
 /* v43: stars replace level names in lists (names stay in profiles and settings) */
-function stars(s){s=Math.max(1,Math.min(6,(+s)||1));return '⭐'.repeat(s)}
-function starsH(s){s=Math.max(1,Math.min(6,(+s)||1));return '<span class="stars" data-n="'+s+'" role="img" aria-label="'+LV[s]+', '+s+(s===1?' star':' stars')+'" title="'+LV[s]+'">'+stars(s)+'</span>'}
-function lvN(n){var p=S.p[n];return p?Math.max(1,Math.min(6,p.s||levelOf(p.r)||3)):3}
+function stars(s){s=Math.max(1,Math.min(7,(+s)||1));return '⭐'.repeat(s)}
+function starsH(s){s=Math.max(1,Math.min(7,(+s)||1));return '<span class="stars" data-n="'+s+'" role="img" aria-label="'+LV[s]+', '+s+(s===1?' star':' stars')+'" title="'+LV[s]+'">'+stars(s)+'</span>'}
+function lvN(n){var p=S.p[n];return p?Math.max(1,Math.min(7,p.s||levelOf(p.r)||3)):3}
 function fmtClock(ms){var t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return h?h+':'+('0'+m).slice(-2)+':'+('0'+x).slice(-2):m+':'+('0'+x).slice(-2)}
 function fmtWt(ms){var t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return h?h+'h '+('0'+m).slice(-2)+'m '+('0'+x).slice(-2)+'s':m+'m '+('0'+x).slice(-2)+'s'}
 if(!S.cs)S.cs=[];
 /* v43 Skill Match: skill-separated groups */
 var SG_COL=['#2b8cb8','#d9822b','#7b57c9','#1f8a5b','#c4457a','#6b7b86'],SGD=null;
-function skGap(){var g=S.skgap;return g==null||isNaN(g)?1:Math.max(0,Math.min(5,g|0))}
-function sgValidate(d){var cov=[0,0,0,0,0,0,0],err=[];d.forEach(function(r,i){if(!(r[0]>=1&&r[1]<=6)||r[0]>r[1]){err.push('Group '+(i+1)+': “From” can’t be higher than “To”.');return}for(var x=r[0];x<=r[1];x++)cov[x]++});
-  var mi=[];for(var x=1;x<=6;x++)if(!cov[x])mi.push(x);
+function skGap(){var g=S.skgap;return g==null||isNaN(g)?1:Math.max(0,Math.min(6,g|0))}
+function sgValidate(d){var cov=[0,0,0,0,0,0,0,0],err=[];d.forEach(function(r,i){if(!(r[0]>=1&&r[1]<=7)||r[0]>r[1]){err.push('Group '+(i+1)+': “From” can’t be higher than “To”.');return}for(var x=r[0];x<=r[1];x++)cov[x]++});
+  var mi=[];for(var x=1;x<=7;x++)if(!cov[x])mi.push(x);
   if(mi.length)err.push('Missing: '+mi.map(function(x){return x+'⭐'}).join(', ')+' not in any group.');
   return err}
-if(!Array.isArray(S.sgr)||!S.sgr.length||sgValidate(S.sgr).length)S.sgr=[[1,3],[4,6]];
+if(!Array.isArray(S.sgr)||!S.sgr.length||sgValidate(S.sgr).length)S.sgr=[[1,3],[4,7]];
 if(S.sep==null)S.sep=false;if(S.skgap==null)S.skgap=1;
 function sepOn(){return S.mode==='skill'&&!!S.sep&&Array.isArray(S.sgr)&&S.sgr.length>0}
 function sgIn(n,k){var l=lvN(n),r=(S.sgr||[])[k-1];return !!r&&l>=r[0]&&l<=r[1]}
@@ -2239,7 +2263,7 @@ function sgWarnHTML(){if(!sepOn())return '';var act=activeNames().filter(functio
 function swH(a,on,l){return '<button type="button" class="sw" role="switch" aria-checked="'+on+'" aria-label="'+l+'" data-a="'+a+'" data-v="'+(!on)+'"><i></i></button>'}
 function skillSubHTML(){
   if(S.mode!=='skill')return '';
-  var d=SGD||S.sgr,err=sgValidate(d),dirty=!!SGD,opt=function(v){return [1,2,3,4,5,6].map(function(x){return '<option value="'+x+'"'+(x===v?' selected':'')+'>'+x+'⭐ '+LV[x]+'</option>'}).join('')};
+  var d=SGD||S.sgr,err=sgValidate(d),dirty=!!SGD,opt=function(v){return [1,2,3,4,5,6,7].map(function(x){return '<option value="'+x+'"'+(x===v?' selected':'')+'>'+x+'⭐ '+LV[x]+'</option>'}).join('')};
   var h='<div class="sksub"><div class="skrow"><div><b>Max star gap</b><small>Players in one match are at most this many stars apart. It only widens when nobody closer is available.</small></div><div class="settings-stepper"><button data-a="skgap" data-v="-1" aria-label="Smaller star gap">−</button><b>'+skGap()+'</b><button data-a="skgap" data-v="1" aria-label="Larger star gap">+</button></div></div>'
    +'<div class="skrow"><div><b>Skill Separated</b><small>Off: everyone is matched under the normal Skill Match rules. On: players are only matched inside a star group, but every match stays in the one main line-up. Groups can overlap: a level that is in two groups can be matched in either (for example Group 1 = 1–3, Group 2 = 3–6).</small></div>'+swH('sep',!!S.sep,'Skill Separated')+'</div>';
   if(S.sep){h+='<div class="sgedit">'+d.map(function(r,i){var c=SG_COL[i%SG_COL.length];return '<div class="sgr"><b style="color:'+c+'">Group '+(i+1)+'</b><select data-sgf="'+i+':0" aria-label="Group '+(i+1)+' from">'+opt(r[0])+'</select><span>to</span><select data-sgf="'+i+':1" aria-label="Group '+(i+1)+' to">'+opt(r[1])+'</select>'+(d.length>1?'<button class="sgl" data-a="sgdel" data-i="'+i+'" aria-label="Remove group '+(i+1)+'">Remove</button>':'')+'</div>'}).join('')
@@ -2250,7 +2274,7 @@ function skillSubHTML(){
 function sgChanged(){S.lineup.forEach(function(m){delete m.sg});S.asig=undefined}
 function restTiers(){var W=restW(),a=[W];if(W>1)a.push(1);a.push(0);return a}
 if(!S.v3){Object.keys(S.p).forEach(function(n){var s=S.p[n].s;S.p[n].s=s<3?1:s===3?2:3});S.sched.forEach(function(m){m.forEach(function(n){if(S.queue.concat(flat(S.games.filter(Boolean))).indexOf(n)<0)S.queue.push(n)})});S.v3=1}
-if(!S.v22){Object.keys(S.p).forEach(function(n){S.p[n].o=0});S.v22=1}S.cm=S.cm||[];if(S.prot==null)S.prot=1;S.qseq=S.qseq||0;S.bseq=S.bseq||0;
+if(!S.v22){Object.keys(S.p).forEach(function(n){S.p[n].o=0});S.v22=1}S.cm=S.cm||[];if(S.prot==null)S.prot=1;if(!Array.isArray(S.lkp))S.lkp=[];S.qseq=S.qseq||0;S.bseq=S.bseq||0;
 var CLOCK=null,CMSG='';function nowMs(){return CLOCK==null?Date.now():CLOCK}
 var HINT={line:'Longest-waiting players play first (first come, first served). After playing they go to the back of the queue and sit out at least one full match. Late arrivals join in normal order.',skill:'Matches players of the same or close level (stars) and splits them into evenly balanced teams. Longest-waiting players are still picked first; nobody plays back-to-back.',balanced:'Longest waiting time plays first and match counts are kept as even as possible without making anyone wait longer. Late arrivals join in normal order and are never rushed. Partners and opponents rotate, then team skills are balanced.',record:'Groups players with similar win rates. Longest-waiting players are still picked first; nobody plays back-to-back.'};
 function $(s){return document.querySelector(s)}
@@ -2263,14 +2287,29 @@ function rcost(ns){var r=ns.map(function(n){return S.p[n].r}),h=ns.length/2,a=0,
 function gcfg(g){return g==='b'?S.genb:S.gen}
 var GG=null,GL={b:'Beginner'};Object.defineProperty(GL,'o',{get:function(){return S&&S.mode==='skill'?'Skill':'Open Skill'},enumerable:true});
 function allNames(){return S.queue.concat(flat(S.games.filter(Boolean)),flat(S.sched))}
-/* v27 rating scale: Newbie 2.0, Novice 2.5, Low Intermediate 3.0, High Intermediate 3.5, Advanced 4.0, Expert 4.5-5.0. New players start in the middle of the level picked. */
-var BASE={1:2.25,2:2.75,3:3.25,4:3.75,5:4.25,6:4.75},RMIN=2,RMAX=5,BEGMAX=2.5,LOW={1:2,2:2.5,3:3,4:3.5,5:4,6:4.5};
+/* v51 rating chart: Newbie 1.0-1.49, Novice 1.5-2.49, Low Intermediate 2.5-3.49, High Intermediate 3.5-4.49, Advanced 4.5-5.49, Expert 5.5-5.99, Professional 6.0.
+   A player assigned to a level STARTS at the bottom of it (e.g. Novice = 1.5). Beginner = Newbie only (rated below 1.5); Novice and above play Open Skill. */
+var BASE={1:1,2:1.5,3:2.5,4:3.5,5:4.5,6:5.5,7:6},RMIN=1,RMAX=6,BEGMAX=1.5,LOW={1:1,2:1.5,3:2.5,4:3.5,5:4.5,6:5.5,7:6};
 /* A player's set level is a floor: losses can lower the rating only to the bottom of that level, never into the level below. Wins can still raise it to a higher level. */
 function keepLevel(n){var p=S.p[n],s=p.s||levelOf(p.r);if(p.r<LOW[s])p.r=LOW[s];p.s=Math.max(s,levelOf(p.r))}
-function levelOf(r){return r<2.5?1:r<3?2:r<3.5?3:r<4?4:r<4.5?5:6}
+function levelOf(r){r=Math.round(r*100)/100;return r<1.5?1:r<2.5?2:r<3.5?3:r<4.5?4:r<5.5?5:r<6?6:7}
+/* pre-v51 scale (2.0-5.0, six levels): only used to convert old saved data once */
+function levelOfOld(r){return r<2.5?1:r<3?2:r<3.5?3:r<4?4:r<4.5?5:6}
 if(!S.v7){Object.keys(S.p).forEach(function(n){if(S.p[n].r!=null)S.p[n].r=Math.max(2,S.p[n].r-0.5)});S.sessions.forEach(function(x){x.p.forEach(function(q){q.r=Math.max(2,q.r-0.5)})});S.v7=1}
-if(!S.v15){Object.keys(S.p).forEach(function(n){var q=S.p[n];if(q.r==null)q.r=3;q.s=levelOf(q.r)});S.v14=1;S.v15=1}
-if(!S.v27){var cl=function(q){if(q.r!=null)q.r=Math.max(2,Math.min(5,q.r));q.s=levelOf(q.r==null?3.25:q.r)};Object.keys(S.p).forEach(function(n){cl(S.p[n])});(S.sessions||[]).forEach(function(x){(x.p||[]).forEach(cl)});S.v27=1}
+if(!S.v15){Object.keys(S.p).forEach(function(n){var q=S.p[n];if(q.r==null)q.r=3;q.s=levelOfOld(q.r)});S.v14=1;S.v15=1}
+if(!S.v27){var cl=function(q){if(q.r!=null)q.r=Math.max(2,Math.min(5,q.r));q.s=levelOfOld(q.r==null?3.25:q.r)};Object.keys(S.p).forEach(function(n){cl(S.p[n])});(S.sessions||[]).forEach(function(x){(x.p||[]).forEach(cl)});S.v27=1}
+
+/* v51: one-time conversion of saved ratings from the old 2.0-5.0 scale to the new chart. A player keeps their level and their progress inside it:
+   new rating = bottom of the same level + (old rating - bottom of the old level). Also used when merging a copy that is still on the old scale. */
+function v51Convert(T){if(!T||T.v51)return T;var OLD_LOW={1:2,2:2.5,3:3,4:3.5,5:4,6:4.5},NEW_LOW={1:1,2:1.5,3:2.5,4:3.5,5:4.5,6:5.5},NEW_TOP={1:1.49,2:2.49,3:3.49,4:4.49,5:5.49,6:5.99},
+  cv=function(r){if(typeof r!=='number'||isNaN(r))return r;var s=levelOfOld(Math.max(2,Math.min(5,r)));return Math.min(NEW_TOP[s],NEW_LOW[s]+Math.max(0,r-OLD_LOW[s]))};
+  Object.keys(T.p||{}).forEach(function(n){var q=T.p[n];if(q.r!=null){q.r=cv(q.r);q.s=levelOf(q.r)}(q.rh||[]).forEach(function(x){x.b=cv(x.b);x.a=cv(x.a)})});
+  (T.sessions||[]).forEach(function(x){(x.p||[]).forEach(function(q){q.r=cv(q.r);q.oldR=cv(q.oldR);if(typeof q.r==='number')q.s=levelOf(q.r)})});
+  if(T.lastPostRecap&&T.lastPostRecap.p)T.lastPostRecap.p.forEach(function(q){q.r=cv(q.r);q.oldR=cv(q.oldR);if(typeof q.r==='number')q.s=levelOf(q.r)});
+  if(Array.isArray(T.sgr))T.sgr.forEach(function(r){if(r[1]===6)r[1]=7});
+  T.v51=1;return T}
+if(!S.v51)v51Convert(S);
+if(S.tab==='improved')S.tab='ratings';
 function reg(n,s,g){if(!S.p[n])S.p[n]={id:(crypto.randomUUID?crypto.randomUUID():('p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),s:s||3,w:0,l:0,g:g||'',r:BASE[s||3]};else if(!S.p[n].id)S.p[n].id=(crypto.randomUUID?crypto.randomUUID():('p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)))}
 allNames().forEach(function(n){reg(n)});Object.keys(S.p).forEach(function(n){if(S.p[n].r==null)S.p[n].r=BASE[S.p[n].s]||3});
 function plays(n){var p=S.p[n];return p.w+p.l+(p.o||0)}
@@ -2335,6 +2374,7 @@ function cfUnion(a,b){var o=[],m={};(a||[]).concat(b||[]).forEach(function(x){va
 function sessKey(x){return String((x&&x.start)||0)+'|'+String((x&&x.end)||0)}
 function pStamp(p,rst){var t=0;((p&&p.rh)||[]).forEach(function(x){if(x&&x.t>t&&x.t>(rst||0))t=x.t});return t}
 function mergeStates(L,R){
+  if(L&&!L.v51)L=v51Convert(cfCopy(L));if(R&&!R.v51)R=v51Convert(cfCopy(R));
   var base=(R.ts||0)>(L.ts||0)?R:L,oth=base===R?L:R,M=cfCopy(base),rst=Math.max(L.rstAt||0,R.rstAt||0);
   if(rst)M.rstAt=rst;
   M.dels=cfUnion(L.dels,R.dels);
@@ -2397,6 +2437,37 @@ function pick(count,anchor,ci){
 }
 function take(idx){var out=idx.map(function(i){return S.queue[i]});S.queue=S.queue.filter(function(_,i){return idx.indexOf(i)<0});return out}
 function pairKey(a,b){return a<b?a+'\u0001'+b:b+'\u0001'+a}
+/* ===== v50: Lock In Partners =====
+   Locked pairs always play on the SAME team and are lined up together. Implemented as very large costs in the match cost,
+   so every generator (Generate, Add matches, queue picks, court fill, slot refill) honours it when it can. Doubles only. */
+var LOCKW=2e7,LOCKS=3e6;
+function lockPairs(){if(S.lk!==true||S.size!==4||!Array.isArray(S.lkp))return [];return S.lkp.filter(function(p){return p&&p[0]&&p[1]&&p[0]!==p[1]&&S.p[p[0]]&&S.p[p[1]]})}
+function lockMate(n){var L=lockPairs();for(var i=0;i<L.length;i++){if(L[i][0]===n)return L[i][1];if(L[i][1]===n)return L[i][0]}return ''}
+function lockedTogether(a,b){return !!a&&!!b&&lockMate(a)===b}
+function lockFree(n){return S.queue.indexOf(n)>=0&&!(S.p[n]&&S.p[n].pa)}
+function lockCost(ns,avail){var L=lockPairs();if(!L.length||ns.length!==4)return 0;avail=avail||lockFree;var c=0;
+  L.forEach(function(p){var i=ns.indexOf(p[0]),j=ns.indexOf(p[1]);if(i<0&&j<0)return;if(i>=0&&j>=0){if((i<2)!==(j<2))c+=LOCKW}else if(avail(i>=0?p[1]:p[0]))c+=LOCKS});return c}
+function lockAdd(a,b){
+  if(S.size!==4)return 'Lock In Partners is for doubles. Switch Format to Doubles first.';
+  if(!a||!b)return 'Choose two players to lock together.';
+  if(a===b)return 'Choose two different players.';
+  var L=S.lkp||(S.lkp=[]),hit=null;
+  L.forEach(function(p){[a,b].forEach(function(n){if(p[0]===n||p[1]===n)hit=hit||[n,p[0]===n?p[1]:p[0]]})});
+  if(hit)return hit[0]+' is already locked with '+hit[1]+'. Unlock that pair first.';
+  L.push([a,b]);S.lk=true;S.asig=undefined;return ''}
+function lockNote(games,names){var L=lockPairs().filter(function(p){return names.indexOf(p[0])>=0&&names.indexOf(p[1])>=0});if(!L.length)return '';
+  var bad=0;games.forEach(function(m){L.forEach(function(p){var i=m.pl.indexOf(p[0]),j=m.pl.indexOf(p[1]);if((i>=0)!==(j>=0)||(i>=0&&(i<2)!==(j<2)))bad++})});
+  return bad?bad+(bad===1?' game could':' games could')+' not keep a locked pair together (match type, gender or game-count limits). ':'Locked partners play together, on the same team, in every game they are in. '}
+function lockHTML(){
+  var on=S.lk===true,names=present().filter(function(n){return S.p[n]}).sort(function(a,b){return a.localeCompare(b)}),used={};
+  (S.lkp||[]).forEach(function(p){used[p[0]]=1;used[p[1]]=1});
+  var free=names.filter(function(n){return !used[n]}),opt=function(sel){return '<option value="">Choose player</option>'+free.map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')};
+  var out='<div class="seg settings-mode-options"><button data-a="lk" data-v="on" aria-pressed="'+on+'">On</button><button data-a="lk" data-v="off" aria-pressed="'+!on+'">Off</button></div>';
+  if(!on)return out;
+  if(S.size!==4)return out+'<p class="lbn">Lock In Partners only works in doubles. Switch Format to Doubles.</p>';
+  return out+'<div class="lkbox"><div class="lkadd"><select id="lk1" aria-label="First player">'+opt('')+'</select><span aria-hidden="true">+</span><select id="lk2" aria-label="Second player">'+opt('')+'</select><button type="button" class="lb" data-a="lkadd">Lock Pair</button></div>'+
+    ((S.lkp||[]).length?'<ul class="lklist">'+S.lkp.map(function(p,i){var ok=S.p[p[0]]&&S.p[p[1]];return '<li><span>🔒 '+esc(p[0])+' &amp; '+esc(p[1])+(ok?'':' <small class="lbn">(not in this session)</small>')+'</span><button type="button" class="x" data-a="lkdel" data-i="'+i+'" aria-label="Unlock '+esc(p[0])+' and '+esc(p[1])+'">×</button></li>'}).join('')+'</ul>':'<p class="lbn">No locked pairs yet. Pick two players and tap Lock Pair.</p>')+'</div>'}
+
 var PX=null;
 /* Pair history. P = times two players were partners, O = times they were opponents.
    Counts come from finished matches, matches on court, and planned matches (scheduled and line-up).
@@ -2417,7 +2488,7 @@ function wO(c){return 20*c*c}
 /* Round Robin (rr): partner repeats are by far the most expensive thing, so every player partners with everyone else before anyone repeats; opponents rotate too. */
 function matchCost(ns,pc,rr){
   var h=ns.length/2,A=ns.slice(0,h),B=ns.slice(h),c=0,fp=rr?60:1,fo=rr?15:1;
-  if(h===2)c+=fp*(wP(pc.p[pairKey(A[0],A[1])]||0)+wP(pc.p[pairKey(B[0],B[1])]||0));
+  if(h===2){var pw=function(x,y){return lockedTogether(x,y)?0:wP(pc.p[pairKey(x,y)]||0)};c+=fp*(pw(A[0],A[1])+pw(B[0],B[1]))+lockCost(ns)}
   A.forEach(function(x){B.forEach(function(y){var v=pc.o[pairKey(x,y)]||0;c+=h===2?fo*wO(v):wP(v)})});
   return c}
 function teamOpts(n,t){
@@ -2750,7 +2821,7 @@ function lgenAssign(seq,names,k,tp){
     names.forEach(function(x){cnt[x]=0});
     games.forEach(function(m,gi){
       var A=m.pl.slice(0,h),B=m.pl.slice(h),tw=1.5-gi/n,mx=-1,mn=1e9;obj+=rcost(m.pl);
-      if(big)[A,B].forEach(function(T){var q=pairKey(T[0],T[1]),c=(base.p[q]||0)+(Gp[q]||0);obj+=(wP(c+1)-wP(c))*tw;Gp[q]=(Gp[q]||0)+1});
+      if(big){[A,B].forEach(function(T){if(lockedTogether(T[0],T[1]))return;var q=pairKey(T[0],T[1]),c=(base.p[q]||0)+(Gp[q]||0);obj+=(wP(c+1)-wP(c))*tw;Gp[q]=(Gp[q]||0)+1});obj+=lockCost(m.pl,function(x){return names.indexOf(x)>=0})}
       A.forEach(function(x){B.forEach(function(y){var q=pairKey(x,y),c=(base.o[q]||0)+(Go[q]||0);obj+=(big?wO(c+1)-wO(c):wP(c+1)-wP(c))*tw;Go[q]=(Go[q]||0)+1})});
       m.pl.forEach(function(x){for(var d=1;d<=W&&gi-d>=0;d++)if(games[gi-d].pl.indexOf(x)>=0)obj+=(d===1?100000:1000)});
       m.pl.forEach(function(x){cnt[x]++});
@@ -2779,10 +2850,14 @@ function lgenAssign(seq,names,k,tp){
     return names.every(function(n){return rem[n]===0})?games:null};
   /* improve a built line-up by swapping players between slots whenever that lowers the repeat cost (keeps games per player and match types intact) */
   var climb=function(games){
-    var cur=objective(games),n=games.length,it,stall=0;
+    var cur=objective(games),n=games.length,it,stall=0,LKP=lockPairs().filter(function(p){return names.indexOf(p[0])>=0&&names.indexOf(p[1])>=0});
     for(it=0;it<3500&&stall<1000&&cur>0;it++){
-      var a=Math.floor(Math.random()*n),b=Math.floor(Math.random()*n),i=Math.floor(Math.random()*S.size),j=Math.floor(Math.random()*S.size);
-      if(Math.random()<.3){/* move: swap two whole games, which changes the order they are played in */
+      var a=Math.floor(Math.random()*n),b=Math.floor(Math.random()*n),i=Math.floor(Math.random()*S.size),j=Math.floor(Math.random()*S.size),lkm=false;
+      if(LKP.length&&Math.random()<.35){/* v50: bring a split locked pair onto the same team */
+        var lp=LKP[Math.floor(Math.random()*LKP.length)],p0=null,p1=null;games.forEach(function(g2,gx){g2.pl.forEach(function(x,sx){if(x===lp[0])p0=[gx,sx];if(x===lp[1])p1=[gx,sx]})});
+        if(p0&&p1&&Math.random()<.5){var tp0=p0;p0=p1;p1=tp0}
+        if(p0&&p1&&!(p0[0]===p1[0]&&(p0[1]<2)===(p1[1]<2))){a=p0[0];i=p0[1]<2?1-p0[1]:5-p0[1];b=p1[0];j=p1[1];lkm=true}}
+      if(!lkm&&Math.random()<.3){/* move: swap two whole games, which changes the order they are played in */
         if(a===b)continue;var ga=games[a];games[a]=games[b];games[b]=ga;
         var vo=objective(games);if(vo<cur){cur=vo;stall=0}else if(vo===cur){stall++}else{games[b]=games[a];games[a]=ga;stall++}
         continue}
@@ -2807,7 +2882,7 @@ function lgenAssign(seq,names,k,tp){
 }
 function repeatCount(games){
   var px0=PX;PX=mpx();var base=pairCounts();PX=px0;var h=S.size/2,G={p:{},o:{}},inc=function(m,a,b){var q=pairKey(a,b);m[q]=(m[q]||0)+1},r={p:0,o:0};
-  games.forEach(function(m){var A=m.pl.slice(0,h),B=m.pl.slice(h);if(h===2){inc(G.p,A[0],A[1]);inc(G.p,B[0],B[1])}A.forEach(function(x){B.forEach(function(y){inc(G.o,x,y)})})});
+  games.forEach(function(m){var A=m.pl.slice(0,h),B=m.pl.slice(h);if(h===2){if(!lockedTogether(A[0],A[1]))inc(G.p,A[0],A[1]);if(!lockedTogether(B[0],B[1]))inc(G.p,B[0],B[1])}A.forEach(function(x){B.forEach(function(y){inc(G.o,x,y)})})});
   ['p','o'].forEach(function(w){Object.keys(G[w]).forEach(function(q){var b=base[w][q]||0,t=b+G[w][q];if(t>1)r[w]+=(t-1)-(b>1?b-1:0)})});
   return r}
 function lgenInfo(g){var cfg=gcfg(g);GG=g;try{return lgenInfo0(cfg,g)}finally{GG=null}}
@@ -2844,7 +2919,7 @@ function bestMatch(av,types,pc){
   if(S.mode!=='skill'){combos(cand,S.size).forEach(function(cb){var base=0;cb.forEach(function(n){base+=1000*cand.indexOf(n)});if(best&&base>=best.c)return;var r=evalCombo(cb,types,pc,base);if(r&&(!best||r.c<best.c))best=r});return best}
   var sep=sepOn();
   for(var ai=0;ai<cand.length&&!best;ai++){var an=cand[ai],gl=sep?sgList(an):[0];if(!gl.length)continue;
-    for(var gp=skGap();gp<=5&&!best;gp++){
+    for(var gp=skGap();gp<=6&&!best;gp++){
       gl.forEach(function(ga){
         var others=cand.filter(function(n,i){return i!==ai&&(!sep||sgIn(n,ga))});if(others.length<S.size-1)return;
         combos(others,S.size-1).forEach(function(c3){var cb=[an].concat(c3),L=cb.map(lvN),sp=Math.max.apply(null,L)-Math.min.apply(null,L);if(sp>gp)return;
@@ -2945,7 +3020,7 @@ function lgenRun0(cfg,g){
   if(!res)return 'Couldn’t balance everyone perfectly. Try again, or change the number of games.';
   var W0=restW(),rv=restViol(res,W0),rc=repeatCount(res),k=N*S.size/P,tot=rc.p+rc.o,dbl=S.size===4;var kept=S.lineup.filter(function(m){return m.src==='manual'||m.grp!==g});S.lineup=kept.concat(res.map(function(x){return {t:x.t,pl:x.pl,src:'gen',grp:g}}));
   var txt=tot?'Repeats: '+(dbl?rc.p+' partner, ':'')+rc.o+' opponent. '+((dbl?k>P-1||2*k>P-1:k>P-1)?'With '+(uneven?'about '+(Math.round(k*10)/10):k)+' games each and '+P+' players some repeats can’t be avoided; they are spread out evenly. ':'They are kept to the minimum found; tap Generate again to try another arrangement. '):(dbl?'Nobody plays with or against the same player twice. ':'Nobody plays the same opponent twice. ');
-  return 'Created '+N+' games ('+types.filter(function(t){return c[t]}).map(function(t){return c[t]+' '+TL[t].toLowerCase()}).join(', ')+'). '+(oN>0&&(c.mixed||c.men||c.women)?'Mixed, men’s and women’s games come first; Open games only use the leftover spots. ':'')+(lvl?'New games were levelled so everyone ends with the same number of matches this session, counting matches already on court, in progress or finished. ':uneven?(e?e+(e===1?' player plays ':' players play ')+(kb+1)+' games ('+ex.slice().sort().join(', ')+') and everyone else plays '+kb+'. ':'Everyone plays '+kb+' games. '):'Everyone plays '+k+' games. ')+txt+(rv?'Rest rule: with '+W0+(W0===1?' court':' courts')+' a player should skip the next '+W0+(W0===1?' game':' games')+', but '+P+' players can’t fully allow that (about '+S.size*(W0+1)+' are needed); '+rv+' close repeat'+(rv===1?'':'s')+' kept to the minimum. ':'Rest rule met: nobody plays again within the next '+W0+(W0===1?' game':' games')+'. ')+'This replaced the earlier generated '+GL[g]+' matches'+(kept.length?' and left your '+kept.length+' other '+(kept.length===1?'match':'matches')+' as they are':'')+'.';
+  return 'Created '+N+' games ('+types.filter(function(t){return c[t]}).map(function(t){return c[t]+' '+TL[t].toLowerCase()}).join(', ')+'). '+(oN>0&&(c.mixed||c.men||c.women)?'Mixed, men’s and women’s games come first; Open games only use the leftover spots. ':'')+(lvl?'New games were levelled so everyone ends with the same number of matches this session, counting matches already on court, in progress or finished. ':uneven?(e?e+(e===1?' player plays ':' players play ')+(kb+1)+' games ('+ex.slice().sort().join(', ')+') and everyone else plays '+kb+'. ':'Everyone plays '+kb+' games. '):'Everyone plays '+k+' games. ')+txt+(rv?'Rest rule: with '+W0+(W0===1?' court':' courts')+' a player should skip the next '+W0+(W0===1?' game':' games')+', but '+P+' players can’t fully allow that (about '+S.size*(W0+1)+' are needed); '+rv+' close repeat'+(rv===1?'':'s')+' kept to the minimum. ':'Rest rule met: nobody plays again within the next '+W0+(W0===1?' game':' games')+'. ')+lockNote(res,names)+'This replaced the earlier generated '+GL[g]+' matches'+(kept.length?' and left your '+kept.length+' other '+(kept.length===1?'match':'matches')+' as they are':'')+'.';
 }
 var FLASH=-1,DR=null;
 var IC={grip:'<svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true" fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>',
@@ -2982,7 +3057,9 @@ function fit(t,cur,grp,ban,sg){
     for(var z=have;z<want;z++){var pool=candPool(pick,grp).filter(function(n){return (x==='A'||g(n)===x)&&!(ban&&ban.indexOf(n)>=0)});
       if(S.mode==='skill'){
         if(sepOn()){var gg=sg||0;if(!gg&&pick.length)gg=sgList(pick[0]).filter(function(k){return pick.every(function(n){return sgIn(n,k)})})[0]||0;if(gg)pool=pool.filter(function(n){return sgIn(n,gg)})}
-        if(pick.length&&pool.length){for(var gp=skGap();gp<=5;gp++){var f2=pool.filter(function(n){var L=pick.concat(n).map(lvN);return Math.max.apply(null,L)-Math.min.apply(null,L)<=gp});if(f2.length){pool=f2;break}}}}
+        if(pick.length&&pool.length){for(var gp=skGap();gp<=6;gp++){var f2=pool.filter(function(n){var L=pick.concat(n).map(lvN);return Math.max.apply(null,L)-Math.min.apply(null,L)<=gp});if(f2.length){pool=f2;break}}}}
+      var lm=pick.map(lockMate).filter(function(m){return m&&pick.indexOf(m)<0&&pool.indexOf(m)>=0});if(lm.length)pool=[lm[0]];
+      else if(S.size-pick.length===1){var f3=pool.filter(function(n){var m=lockMate(n);return !m||pick.indexOf(m)>=0||!lockFree(m)});if(f3.length)pool=f3}
       if(!pool.length)return;
       var an=pick.length?pick.reduce(function(a,n){return a+S.p[n].r},0)/pick.length:S.p[pool[0]].r;
       pool.sort(function(a,b){var d=cmpP(a,b,C,T0);if(d)return d;d=pairPen(a,pick,pcx)-pairPen(b,pick,pcx);if(d)return d;return Math.abs(S.p[a].r-an)-Math.abs(S.p[b].r-an)||a.localeCompare(b)});pick.push(pool[0])}});
@@ -3038,7 +3115,7 @@ function rebalanceAll(){
   finally{RBLOCK=false}}
 var lswErr='';
 function lswap(i1,s1,i2,s2){lswErr='';var A=S.lineup[i1],B=S.lineup[i2];if(!A||!B||(i1===i2&&s1===s2))return false;A.src='manual';B.src='manual';var x=A.pl[s1],y=B.pl[s2];
-  if(A.grp!==B.grp&&((x&&!elig(x,B.grp))||(y&&!elig(y,A.grp)))){lswErr='Beginners (rated 2.0–2.49) only play with other Beginners. Players rated 2.5 or higher play in Open Skill matches.';return false}
+  if(A.grp!==B.grp&&((x&&!elig(x,B.grp))||(y&&!elig(y,A.grp)))){lswErr='Beginners (rated 1.0–1.49) only play with other Beginners. Players rated 1.5 or higher (Novice and above) play in Open Skill matches.';return false}
   if(i1===i2){A.pl[s1]=y;A.pl[s2]=x;FLASH=i1;return true}
   if(x&&B.pl.some(function(n,k){return n===x&&k!==s2}))return false;
   if(y&&A.pl.some(function(n,k){return n===y&&k!==s1}))return false;
@@ -3060,7 +3137,7 @@ function gopen(g){return S.gx&&S.gx[g]!==undefined?S.gx[g]:(g==='o'||gidx(g).len
 function groupHTML(g,nxt,fl,tyo,sfx){
   if(g==='b'&&S.mode==='skill')return '';
   var idx=gidx(g),np=activeNames().filter(function(n){return elig(n,g)}).length,cfg=gcfg(g),open=gopen(g),
-    lab=g==='b'?'Beginner Match Lineup':(S.mode==='skill'?'Skill Match Lineup':'Open Skill Match Lineup (Novice &amp; Above)'),rng=g==='b'?'Rated 2.0–2.49':(S.mode==='skill'?(sepOn()?'Skill separated · '+S.sgr.length+' groups':'All levels · within '+skGap()+(skGap()===1?' star':' stars')):'Rated 2.5–5.0');
+    lab=g==='b'?'Beginner Match Lineup':(S.mode==='skill'?'Skill Match Lineup':'Open Skill Match Lineup (Novice &amp; Above)'),rng=g==='b'?'Rated 1.0–1.49':(S.mode==='skill'?(sepOn()?'Skill separated · '+S.sgr.length+' groups':'All levels · within '+skGap()+(skGap()===1?' star':' stars')):'Rated 1.5–6.0');
   var head='<button type="button" class="gxh" data-a="lgx" data-v="'+g+'" aria-expanded="'+open+'"><span><b>'+lab+'</b><small>'+rng+' · '+np+(np===1?' player':' players')+' · '+idx.length+(idx.length===1?' game':' games')+'</small></span><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg></button>';
   if(!open)return '<section class="lgrp g'+g+'">'+head+'</section>';
   var gen='<div class="gen"><b>Add '+GL[g]+' Matches</b><p class="lbn">Each tap adds '+Math.max(1,S.courts||1)*2+' new matches to the end of the line-up.</p><div class="gt">'+['mixed','women','men','any'].map(function(t){return '<label class="ck"><input type="checkbox" data-gt="'+t+'" data-gg="'+g+'"'+(cfg.t[t]?' checked':'')+'> '+TL[t]+sfx+'</label>'}).join('')+'</div><div class="lrow"><button class="sec" data-a="amadd" data-g="'+g+'">Add Matches</button></div>'+(LM&&LMg===g?'<p class="gm" role="status">'+esc(LM)+'</p>':'')+'</div>';
@@ -3084,7 +3161,7 @@ function openPick(i,si){var m=S.lineup[i];if(!m)return;PK={i:i,s:si};var C=scoun
   var cmp=function(a,b){return sc0(C,a).t-sc0(C,b).t||a.localeCompare(b)};good.sort(cmp);other.sort(cmp);
   var row=function(n){var c=sc0(C,n),cur=m.pl[PK.s]===n,inG=m.pl.indexOf(n)>=0&&!cur;
     return '<button type="button" class="pk'+(cur?' cur':'')+'" data-pick="'+esc(n)+'"><span><b>'+esc(n)+'</b><small>'+stars(S.p[n].s)+(S.p[n].g?', '+(g(n)==='M'?'man':'woman'):'')+(on[n]?' · Playing now on Court '+on[n]:'')+(S.p[n].pa?' · Paused':'')+(inG?' · Already in this game, will swap':'')+'</small></span><em>'+c.t+(c.t===1?' match':' matches')+'</em></button>'};
-  $('#pbody').innerHTML='<h2>Choose Player</h2><p class="lbn">Game '+(i+1)+', '+(si<h?'Team A':'Team B')+'. Showing '+(m.grp==='b'?'Beginner (rated 2.0–2.49)':'Open Skill (rated 2.5 and above)')+' players only. Fewest matches this session first. Players can be in several upcoming matches.</p>'+good.map(row).join('')+(other.length?'<p class="lbn">Not '+(t==='mixed'?'tagged man or woman':'a '+(t==='men'?'man':'woman'))+' (the match type is '+TL[t]+')</p>'+other.map(row).join(''):'')+
+  $('#pbody').innerHTML='<h2>Choose Player</h2><p class="lbn">Game '+(i+1)+', '+(si<h?'Team A':'Team B')+'. Showing '+(m.grp==='b'?'Beginner (rated 1.0–1.49)':'Open Skill (rated 1.5 and above)')+' players only. Fewest matches this session first. Players can be in several upcoming matches.</p>'+good.map(row).join('')+(other.length?'<p class="lbn">Not '+(t==='mixed'?'tagged man or woman':'a '+(t==='men'?'man':'woman'))+' (the match type is '+TL[t]+')</p>'+other.map(row).join(''):'')+
     '<div class="drow">'+(m.pl[si]?'<button type="button" data-pick="*clear">Remove From Slot</button>':'')+'<button type="button" data-pick="*cancel">Cancel</button></div>';
   d.showModal()}
 /* drag a player between slots */
@@ -3157,11 +3234,15 @@ function endSession(){
   var sessionAttendees=uniquePlayerNames((S.sess.attendees||[]).concat(allNames()));
   /* Capture the Overall leaderboard exactly as it appears at session end, before session win/loss counters are reset. */
   var overallStanding=overallLeaderboardSnapshot();
-  var pl=Object.keys(S.p).filter(function(n){return S.p[n].w+S.p[n].l>0}).map(function(n){var p=S.p[n],rh=(p.rh||[]).filter(function(x){return x.sid===sessionStart}),oldR=rh.length?rh[0].b:p.r,st=overallStanding[n]||{};return {n:n,w:p.w,l:p.l,r:p.r,s:p.s||levelOf(p.r),oldR:oldR,profileId:p.profileId||null,overallRank:st.rank||null,overallTotal:st.total||null,overallTied:!!st.tied}});
+  var pl=Object.keys(S.p).filter(function(n){return S.p[n].w+S.p[n].l>0}).map(function(n){var p=S.p[n],rh=(p.rh||[]).filter(function(x){return x.sid===sessionStart}),oldR=rh.length?rh[0].b:p.r,st=overallStanding[n]||{};return {n:n,w:p.w,l:p.l,r:p.r,s:p.s||levelOf(p.r),oldR:oldR,profileId:p.profileId||null,overallRank:st.rank||null,overallTotal:st.total||null,overallTied:!!st.tied,mid:miWin(p.rh||[],sessionStart).d,mim:miWin(p.rh||[],sessionStart).m,miw:miWin(p.rh||[],sessionStart).w}});
+  /* v50: Most Improved of this session (rated results only, at least MI_MIN.s match) */
+  var miQ=pl.filter(function(x){return x.mim>=MI_MIN.s&&x.mid>0.0049}).sort(function(a,b){return (Math.abs(b.mid-a.mid)>1e-9?b.mid-a.mid:0)||b.miw-a.miw||b.r-a.r}),
+      miTopL=miQ.filter(function(x){return Math.abs(x.mid-miQ[0].mid)<1e-9&&x.miw===miQ[0].miw&&Math.abs(x.r-miQ[0].r)<1e-9}),
+      miWinner=miQ.length?{n:miTopL.map(function(x){return x.n}),d:miQ[0].mid}:null;
   if(S.hist.length||pl.length||sessionAttendees.length){
     var matches=JSON.parse(JSON.stringify(S.hist||[]));
-    S.sessions.unshift({name:S.sess.name,start:S.sess.start,end:endedAt,attendees:sessionAttendees,m:matches,p:pl.map(function(x){return {n:x.n,w:x.w,l:x.l,r:x.r,s:x.s,oldR:x.oldR,profileId:x.profileId||null,overallRank:x.overallRank,overallTotal:x.overallTotal,overallTied:x.overallTied}})});
-    S.lastPostRecap={id:'cf'+endedAt,name:S.sess.name,start:S.sess.start,end:endedAt,m:matches,p:pl};
+    S.sessions.unshift({name:S.sess.name,start:S.sess.start,end:endedAt,attendees:sessionAttendees,m:matches,mw:miWinner,p:pl.map(function(x){return {n:x.n,w:x.w,l:x.l,r:x.r,s:x.s,oldR:x.oldR,profileId:x.profileId||null,overallRank:x.overallRank,overallTotal:x.overallTotal,overallTied:x.overallTied}})});
+    S.lastPostRecap={id:'cf'+endedAt,name:S.sess.name,start:S.sess.start,end:endedAt,m:matches,mw:miWinner,p:pl};
     POST_PHONES={};POST_PHONE_LOADING=false;POST_PHONE_LOADED=false;
     queueLoyaltySessionStamps(String(sessionStart),S.sess.name,sessionAttendees);
   }
@@ -3345,7 +3426,7 @@ function mcard(m,idx,tot){var t=function(a,k){var w=m.w===k.toUpperCase();return
   return '<li class="mc"><div class="mh"><b>Match '+tot+'</b><span class="chip">Court '+m.c+'</span>'+(m.g?'<span class="chip">'+GL[m.g]+'</span>':'')+(m.t==='rr'?'<span class="chip">Round Robin</span>':'')+(idx===0?'<span class="chip nw">Latest</span>':'')+'</div><div class="mu">'+t(m.a,'a')+mid+t(m.b,'b')+'</div></li>'}
 function lcounts(g){var C=scount(),act=activeNames().filter(function(n){return !g||elig(n,g)});if(!act.length)return '';
   var now0=nowMs(),wms={};act.forEach(function(n){wms[n]=waitActive(n,now0)});var k=act.slice().sort(function(a,b){return sc0(C,b).d-sc0(C,a).d||wms[b]-wms[a]||a.localeCompare(b)}),v=k.map(function(n){return sc0(C,n).d}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v);
-  return '<div class="pcnt"><b>Matches Per Player</b><p class="lbn">Most completed matches first, then longest waiting. '+(lo===hi?'Everyone has completed '+lo+(lo===1?' match.':' matches.'):'Players have completed '+lo+' to '+hi+' matches.')+'</p><div class="ppl" role="table" aria-label="Matches per player"><div class="ppl-r ppl-h" role="row"><span>Player</span><span>Done</span><span>Waiting</span><span>Live</span><span>Next</span></div>'+k.map(function(n){var c=sc0(C,n),wt=fmtWt(waitActive(n,nowMs()));return '<div class="ppl-r" role="row" title="'+c.d+' completed, '+c.o+' live, '+c.u+' upcoming"><span class="ppl-n"><span class="ppl-nm">'+esc(n)+'</span><small class="ppl-sub">Live '+c.o+' · Next '+c.u+'</small></span><strong class="ppl-d">'+c.d+'</strong><span class="ppl-w lw" data-wp="'+esc(n)+'">'+wt+'</span><span>'+c.o+'</span><span>'+c.u+'</span></div>'}).join('')+'</div></div>'}
+  return '<div class="pcnt"><b>Matches Per Player</b><p class="lbn">Most completed matches first, then longest waiting. '+(lo===hi?'Everyone has completed '+lo+(lo===1?' match.':' matches.'):'Players have completed '+lo+' to '+hi+' matches.')+'</p><div class="ppl" role="table" aria-label="Matches per player"><div class="ppl-r ppl-h" role="row"><span>Player</span><span>Level</span><span>Done</span><span>Waiting</span><span>Live</span><span>Next</span></div>'+k.map(function(n){var c=sc0(C,n),wt=fmtWt(waitActive(n,nowMs()));return '<div class="ppl-r" role="row" title="'+c.d+' completed, '+c.o+' live, '+c.u+' upcoming"><span class="ppl-n"><span class="ppl-nm">'+esc(n)+'</span><small class="ppl-sub">Live '+c.o+' · Next '+c.u+'</small></span><span class="ppl-lv">'+starsH(lvN(n))+'</span><strong class="ppl-d">'+c.d+'</strong><span class="ppl-w lw" data-wp="'+esc(n)+'">'+wt+'</span><span>'+c.o+'</span><span>'+c.u+'</span></div>'}).join('')+'</div></div>'}
 function dlgOpts(grp){return present().filter(function(n){return S.p[n]&&elig(n,grp)})}
 function dlgSelects(grp,t,pre){var q=dlgOpts(grp),C=scount(),on={};S.games.forEach(function(x,k){if(x)x.forEach(function(n){on[n]=k+1})});var h=S.size/2,html='';
   for(var k=0;k<S.size;k++){if(k===0||k===h)html+='<div class="dtm '+(k?'b':'a')+'">Team '+(k?'B':'A')+'</div>';
@@ -3356,15 +3437,15 @@ function dlgRefresh(){var grp=$('#dg').value,t=$('#dt').value,cur=[].map.call(do
 function openDlg(court,grp){
   S.edit=null;var t0=S.lt||'any';
   if(!grp)grp=dlgOpts('o').length>=S.size?'o':dlgOpts('b').length>=S.size?'b':'o';
-  if(dlgOpts(grp).length<S.size){msg('Add at least '+S.size+' '+GL[grp]+' players ('+(grp==='b'?'rated 2.0–2.49':'rated 2.5 and above')+') to set up a '+GL[grp]+' match.');return}
+  if(dlgOpts(grp).length<S.size){msg('Add at least '+S.size+' '+GL[grp]+' players ('+(grp==='b'?'rated 1.0–1.49':'rated 1.5 and above')+') to set up a '+GL[grp]+' match.');return}
   var cs='<option value="-1">Add to Match Line-Up</option>'+S.games.map(function(g,i){return g?'':'<option value="'+i+'"'+(i===court?' selected':'')+'>Court '+(i+1)+' (Start Now)</option>'}).join('');
-  var html='<h2>Set Up a Match</h2><label>Where<select id="dc">'+cs+'</select></label><label>Skill Group<select id="dg"><option value="b"'+(grp==='b'?' selected':'')+'>Beginner (rated 2.0–2.49)</option><option value="o"'+(grp==='o'?' selected':'')+'>Open Skill (rated 2.5 and above)</option></select></label><label>Type<select id="dt">'+Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(t0===k?' selected':'')+'>'+TL[k]+'</option>'}).join('')+'</select></label><p class="lbn">Only players in the chosen skill group are listed, using their current rating. Players fill in for the match type, fewest matches and closest ratings first. Change anyone you like.</p><div id="dlgsel">'+dlgSelects(grp,t0,fit(t0,[],grp))+'</div>';
+  var html='<h2>Set Up a Match</h2><label>Where<select id="dc">'+cs+'</select></label><label>Skill Group<select id="dg"><option value="b"'+(grp==='b'?' selected':'')+'>Beginner (rated 1.0–1.49)</option><option value="o"'+(grp==='o'?' selected':'')+'>Open Skill (rated 1.5 and above)</option></select></label><label>Type<select id="dt">'+Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(t0===k?' selected':'')+'>'+TL[k]+'</option>'}).join('')+'</select></label><p class="lbn">Only players in the chosen skill group are listed, using their current rating. Players fill in for the match type, fewest matches and closest ratings first. Change anyone you like.</p><div id="dlgsel">'+dlgSelects(grp,t0,fit(t0,[],grp))+'</div>';
   $('#dlgbody').innerHTML=html;$('#dmsg').textContent='';$('#dlg').showModal();
 }
 function confirmDlg(){
   var n=[].map.call(document.querySelectorAll('#dlgbody [data-k]'),function(s){return s.value}),c=+$('#dc').value,ty=$('#dt').value,grp=$('#dg').value;
   if(n.length<S.size||new Set(n).size<n.length){$('#dmsg').textContent='Pick a different player for each spot.';return}
-  if(n.some(function(x){return !elig(x,grp)})){$('#dmsg').textContent=grp==='b'?'Beginner matches are only for players rated 2.0–2.49.':'Open Skill matches are for players rated 2.5 and above.';return}
+  if(n.some(function(x){return !elig(x,grp)})){$('#dmsg').textContent=grp==='b'?'Beginner matches are only for players rated 1.0–1.49.':'Open Skill matches are for players rated 1.5 and above.';return}
   if(!okType(n,ty)){$('#dmsg').textContent=({men:'Men’s',women:'Women’s',mixed:'Mixed',any:'Open'})[ty]+' matches need the right gender in every spot (mixed: one man and one woman per team). Set gender tags in the Players tab.';return}
   var off=n.filter(function(x){return S.queue.indexOf(x)<0||S.p[x].pa});
   if(c>=0&&S.games[c]){$('#dmsg').textContent='Court '+(c+1)+' already has a match.';return}
@@ -3430,12 +3511,50 @@ function ratingsTab(){
   if(sel){
     el.innerHTML=ratingDetail(sel,S.p[sel],sessDelta(sel),!!S.sess,'data-a="rback"');
     return}
-  var pres0=allNames(),rows=Object.keys(S.p).filter(function(n){var q=S.p[n];return q.w+q.l>0||pres0.indexOf(n)>=0}).map(function(n){var q=S.p[n];var ss=sessStart(n);return {n:n,photo:q.photo||'',up:promo(n),w:q.w,l:q.l,r:q.r,pv:ss,ld:q.r-ss,m:(q.rh||[]).filter(function(x){return !x.adj}).length}}).sort(function(a,b){return b.r-a.r||a.n.localeCompare(b.n)});
-  el.innerHTML='<h2>Player Ratings</h2><p class="lbn">Players in this session: Prev is the rating at the start of the session, Now is the latest rating, and Change is the difference. Tap a player for the full history.</p>'+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rows.map(function(x,i){return '<tr data-a="rsel" data-v="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld)+'">'+(x.pv==null?'–':arrow(x.ld))+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">Players and their ratings appear here.</p>')+'<div class="ratings-actions"><button class="lb reset-mini" data-a="rreset">'+(rresetArmed?'Confirm Reset':'Reset Ratings')+'</button>'+shareControl('shotratings')+'</div>'}
+  var v=S.rv==='a'?'a':'s',sub=miSub(function(k){return 'data-a="rv" data-v="'+k+'"'},v),
+      acts='<div class="ratings-actions"><button class="lb reset-mini" data-a="rreset">'+(rresetArmed?'Confirm Reset':'Reset Ratings')+'</button>'+shareControl('shotratings')+'</div>';
+  if(v==='a'){
+    var allr=Object.keys(S.p).map(function(n){var q=S.p[n];return {n:n,photo:q.photo||'',r:q.r,mi:miStats(n)}}).filter(function(x){return x.mi&&x.mi.a.m>0});
+    el.innerHTML='<h2>Player Ratings</h2>'+sub+miAllHTML(allr)+acts;return}
+  var pres0=allNames(),rows=Object.keys(S.p).filter(function(n){var q=S.p[n];return q.w+q.l>0||pres0.indexOf(n)>=0}).map(function(n){var q=S.p[n];var ss=sessStart(n);return {n:n,photo:q.photo||'',up:promo(n),w:q.w,l:q.l,r:q.r,pv:ss,ld:q.r-ss,mi:miStats(n),m:(q.rh||[]).filter(function(x){return !x.adj}).length}}).sort(function(a,b){var da=Math.round((a.ld||0)*100),db=Math.round((b.ld||0)*100);return db-da||b.r-a.r||a.n.localeCompare(b.n)});
+  el.innerHTML='<h2>Player Ratings</h2>'+sub+miCard(rows,'s')+'<p class="lbn">Ranked by rating gained: players with the biggest Change are on top. Prev is the rating at the start of the session, Now is the latest rating, and Change is the difference. Tap a player for the full history.</p>'+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rows.map(function(x,i){return '<tr data-a="rsel" data-v="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld)+'">'+(x.pv==null?'–':arrow(x.ld))+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">Players and their ratings appear here.</p>')+acts}
 var VR='';
-function vRatings(b){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if(sx)return ratingDetail(sx.n,{r:sx.r,rh:sx.h||[],photo:sx.photo||''},sx.rd||0,true,'data-vrb="1"',sx.hn>(sx.h||[]).length?'<p class="lbn">Showing the latest '+(sx.h||[]).length+' rating changes.</p>':'');
-  var rows=b.slice().sort(function(a,c){return c.r-a.r||a.n.localeCompare(c.n)}),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
-  return '<h2>Player Ratings</h2><p class="lbn">Tap your name to see your full rating history.</p>'+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rows.map(function(x,i){return '<tr data-vr="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld||0)+'">'+(x.pv==null?'–':arrow(x.ld||0))+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">Ratings appear here once players join.</p>')}
+function vRatings(b,mvw){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if(sx)return ratingDetail(sx.n,{r:sx.r,rh:sx.h||[],photo:sx.photo||''},sx.rd||0,true,'data-vrb="1"',sx.hn>(sx.h||[]).length?'<p class="lbn">Showing the latest '+(sx.h||[]).length+' rating changes.</p>':'');
+  var v=mvw==='a'?'a':'s',sub=miSub(function(k){return 'data-mv="'+k+'"'},v),mrows=b.map(function(x){return {n:x.n,photo:x.photo||'',r:x.r,mi:x.mi}});
+  if(v==='a')return '<h2>Player Ratings</h2>'+sub+miAllHTML(mrows.filter(function(x){return x.mi&&x.mi.a&&x.mi.a.m>0}));
+  var rows=b.slice().sort(function(a,c){var da=Math.round((a.ld||0)*100),dc=Math.round((c.ld||0)*100);return dc-da||c.r-a.r||a.n.localeCompare(c.n)}),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
+  return '<h2>Player Ratings</h2>'+sub+miCard(mrows,'s')+'<p class="lbn">Ranked by rating gained this session. Tap your name to see your full rating history.</p>'+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rows.map(function(x,i){return '<tr data-vr="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld||0)+'">'+(x.pv==null?'–':arrow(x.ld||0))+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">Ratings appear here once players join.</p>')}
+/* ===== v50: Most Improved ===== */
+/* Improvement = total rating gained from rated match results (manual level/rating adjustments are ignored).
+   Window "s" = the current session, "a" = overall (everything in the rating history since the last Reset Ratings).
+   A player needs a minimum number of rated matches to be ranked, so one lucky game cannot win the title. */
+var MI_MIN={s:1},MI_SESS=2; /* session view: 1 rated match is enough; Overall: at least 2 sessions */
+function miWin(rh,sid){var u=rh.filter(function(x){return !x.adj&&(!sid||x.sid===sid)}),d=u.reduce(function(a,x){return a+x.d},0),w=u.filter(function(x){return x.res==='W'}).length;var ss={};u.forEach(function(x){ss[x.sid||0]=1});return {d:+d.toFixed(6),m:u.length,w:w,sn:Object.keys(ss).length,b:u.length?+u[0].b.toFixed(3):null}}
+function miStats(n){var p=S.p[n];if(!p)return null;var rh=p.rh||[];return {s:S.sess?miWin(rh,S.sess.start):miWin([],0),a:miWin(rh,0)}}
+function miRank(rows,view){
+  var all=rows.filter(function(x){return x.mi&&x.mi[view]}).map(function(x){return {x:x,s:x.mi[view]}}),
+      okf=function(o){return view==='a'?o.s.sn>=MI_SESS:o.s.m>=MI_MIN.s},EPS=1e-9,
+      same=function(a,b){return Math.abs(a.s.d-b.s.d)<EPS&&a.s.w===b.s.w&&Math.abs(a.x.r-b.x.r)<EPS},
+      qual=all.filter(okf).sort(function(a,b){return (Math.abs(b.s.d-a.s.d)>EPS?b.s.d-a.s.d:0)||b.s.w-a.s.w||b.x.r-a.x.r||a.x.n.localeCompare(b.x.n)}),
+      rk=[],tied=qual.map(function(o,i){return (i>0&&same(qual[i-1],o))||(i<qual.length-1&&same(o,qual[i+1]))});
+  qual.forEach(function(o,i){rk.push(i>0&&same(qual[i-1],o)?rk[i-1]:i+1)});
+  return {qual:qual,rk:rk,tied:tied,lead:qual.filter(function(o,i){return rk[i]===1&&o.s.d>0.0049}),few:all.length-qual.length}}
+/* highlight card for the top Most Improved player (rated match results only; manual level changes are ignored) */
+function miCard(rows,view){var R=miRank(rows,view);if(!R.lead.length)return '';
+  return '<div class="mi-win"><span class="mi-ic" aria-hidden="true">🏆</span><div><small>Most Improved · '+(view==='a'?'Overall':'This Session')+(R.lead.length>1?' · Tied':'')+'</small><b>'+R.lead.map(function(o){return esc(o.x.n)}).join(' &amp; ')+'</b></div><span class="mi-d">'+sgn(R.lead[0].s.d)+'</span></div>'}
+function miSub(vb,view){return '<div class="seg lbseg" role="tablist">'+[['s','This Session'],['a','Overall']].map(function(t){return '<button role="tab" '+vb(t[0])+' aria-selected="'+(view===t[0])+'" aria-pressed="'+(view===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'}
+/* Overall sub-tab: total rating gained over every session a player took part in (needs MI_SESS sessions to be ranked) */
+function miAllHTML(rows){
+  var R=miRank(rows,'a'),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
+  var out='<p class="lbn">Total rating gained across all the sessions a player took part in. Only rated match results count (manual level changes are ignored). A player needs at least '+MI_SESS+' sessions to be ranked.</p>'+miCard(rows,'a');
+  if(!R.qual.length)return out+'<p class="empty-q">No one has played '+MI_SESS+' sessions yet. Rankings appear after a player’s second session.</p>'+(R.few?'<p class="lbn">'+R.few+' player'+(R.few===1?'':'s')+' with only 1 session so far.</p>':'');
+  out+='<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sess.</th><th class="n">W–L</th><th class="n">Start</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>'+
+    R.qual.map(function(o,i){var s=o.s,x=o.x,k=R.rk[i],md=k<=3&&s.d>0.0049;
+      return '<tr class="'+(md?'mi'+k:'')+'"><td>'+(md?medal(k,k===1?34:30):(R.tied[i]?'T'+k:k))+'</td><td class="mipl"><div class="mip">'+playerAvatar(x.n,x.photo||'','rating-avatar')+'<span>'+esc(x.n)+(md&&R.tied[i]?'<br><small class="tie">Tied</small>':'')+'</span></div></td><td class="n">'+s.sn+'</td><td class="n">'+s.w+'–'+(s.m-s.w)+'</td><td class="n">'+(s.b==null?x.r.toFixed(2):s.b.toFixed(2))+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n '+cls(s.d)+'">'+arrow(s.d)+'</td></tr>'}).join('')+'</tbody></table></div>';
+  if(R.few)out+='<p class="lbn">'+R.few+' more player'+(R.few===1?'':'s')+' not ranked yet (fewer than '+MI_SESS+' sessions).</p>';
+  return out}
+
+
 /* ===== v27: editable courts, scheduled and up-next matches ===== */
 var ED=null;
 function openEditP(k,i,s){
@@ -3467,14 +3586,16 @@ function ordinalPosition(n){var v=n%100,s=v>=11&&v<=13?'th':({1:'st',2:'nd',3:'r
 function placementLabel(rank,total,tied){rank=Number(rank);total=Number(total);if(!Number.isInteger(rank)||!Number.isInteger(total)||rank<1||total<1||rank>total)return '';var pos=(tied?'Tied ':'')+ordinalPosition(rank);return rank<=3?'Top 3 of '+total+' players ('+pos+(tied?'':' place')+')':pos+' place of '+total+' players'}
 function postPlacement(p){return p&&p.overallRank&&p.overallTotal?placementLabel(p.overallRank,p.overallTotal,p.overallTied):''}
 function medal(k,w){var c=[['#F7D35A','#B88A10'],['#E6EBEF','#8795A0'],['#E3A468','#9A5A22']][k-1],nm=['Gold','Silver','Bronze'][k-1];return '<svg class="mdl" width="'+w+'" height="'+Math.round(w*1.25)+'" viewBox="0 0 32 40" role="img" aria-label="'+nm+' medal"><path d="M8 0h7l5 17h-7z" fill="#2A8DB5"/><path d="M24 0h-7l-5 17h7z" fill="#D9E84B"/><circle cx="16" cy="26" r="12.5" fill="'+c[0]+'" stroke="'+c[1]+'" stroke-width="2.5"/><circle cx="16" cy="26" r="8.5" fill="none" stroke="'+c[1]+'" stroke-width="1" opacity=".5"/><text x="16" y="31" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="14" fill="'+c[1]+'">'+k+'</text></svg>'}
-var BANDS=[['2.0 – 2.49','Newbie','Still learning the rules. Struggles to sustain rallies (3–5 shots max). Inconsistent serves and returns.','If you rely on luck more than control, this is your lane. Focus on fundamentals, consistency and understanding the game.'],
-['2.5 – 2.99','Novice','Can rally but is inconsistent under pressure. Basic serve and return are improving. Beginning to understand positioning.','You can hit good shots, but not repeatedly. Work on repeating them.'],
-['3.0 – 3.49','Low Intermediate','Can sustain rallies with moderate consistency. Can execute basic third-shot drops (sometimes).','You win through strategy, not just power.'],
-['3.5 – 3.99','High Intermediate','Can execute third-shot drops more often. Starting to play at the kitchen line.','You don’t panic. You adjust.'],
-['4.0 – 4.49','Advanced','High consistency in all shots (serve, return, drops, dinks). Can reset under pressure. Strong court awareness and anticipation. Controls rallies and dictates play. Minimizes unforced errors.','Keep controlling rallies and cutting out unforced errors.'],
-['4.5 – 5.0','Expert','Elite shot control, placement and consistency. Reads the game several shots ahead. Forces errors outside your usual circle.','Hold this level against different players, under pressure.']];
-function scale(){var c=[0,0,0,0,0,0];allNames().forEach(function(n){c[levelOf(S.p[n].r)-1]++});
-  $('#scale').innerHTML='<h3>Rating Chart</h3><p class="lbn">Six levels from Newbie (2.0) to Expert (5.0). Each player’s current rating decides their level, and the app uses it to pick players and balance teams.</p>'+BANDS.map(function(b,i){return '<div class="bnd b'+i+'"><div class="br"><b>'+b[0]+'</b><span>'+b[1]+'</span><small>New players start at '+BASE[i+1].toFixed(2)+'</small></div><div class="bd2"><p>'+b[2]+'</p></div><em>'+c[i]+(c[i]===1?' player':' players')+'</em></div>'}).join('')+''}
+var BANDS=[
+['1.0 – 1.49','Newbie','New to pickleball. Learning the basic rules and fundamentals. Focus is on getting the ball in play.',['Just starting to play','Learning grips and basic strokes','Inconsistent shots','Limited court awareness','Rallies are often short'],['Consistent contact','Basic strokes','Serving and returning','Court positioning']],
+['1.5 – 2.49','Novice','Developing consistency and learning to rally. Starting to understand positioning and strategy.',['More consistent with basic shots','Rallies are getting longer','Better understanding of rules','Improving serve and return','Beginning to use basic strategy'],['Shot consistency','Third shot drop','Dinking','Court positioning']],
+['2.5 – 3.49','Low Intermediate','Solid fundamentals with improved consistency and shot variety. Starting to control the game.',['Consistent serves and returns','Good control of dinks and drops','Can sustain longer rallies','Uses strategy in play','Improved court positioning'],['Shot placement','Add spin and depth','Transition game','Reading opponents']],
+['3.5 – 4.49','High Intermediate','Strong all-around game. Can handle pace and spin. Good court coverage and strategy in both singles and doubles.',['Hits with depth and direction','Comfortable at the kitchen line','Good shot selection','Handles pace and spin','Minimizes unforced errors'],['Attack weak shots','Improve speed ups','Refine dinking','Add variety']],
+['4.5 – 5.49','Advanced','Very strong player with advanced skills. Consistent execution and high-level strategy.',['Powerful and consistent shots','Excellent court positioning','High success at dinks and drops','Creates and capitalizes on opportunities','Rarely makes unforced errors'],['Add more power','Advanced shot variety','Anticipation','Pressure play']],
+['5.5 – 5.99','Expert','Elite player with almost no weaknesses. Excels in all areas of the game.',['Exceptional shot making','Great hands and reflexes','Controls the pace of the game','High-level strategy and IQ','Thrives under pressure'],['Refine few weaknesses','Maintain consistency','Mental toughness','Tournament play']],
+['6.0','Professional','World-class player. Competes at the highest level. Master of the game.',['Elite athleticism and reflexes','Unbelievable shot variety','Always in control of the point','Expert at exploiting opponents','Consistent winner'],['Stay healthy','Fine-tune game','Win tournaments','Inspire others']]];
+function scale(){var c=[0,0,0,0,0,0,0];allNames().forEach(function(n){c[levelOf(S.p[n].r)-1]++});
+  $('#scale').innerHTML='<h3>Rating Chart</h3>'+BANDS.map(function(b,i){return '<div class="bnd b'+i+'"><div class="br"><b>'+b[0]+'</b><span>'+b[1]+'</span><small>New players start at '+BASE[i+1].toFixed(2)+'</small></div><div class="bd2"><p>'+b[2]+'</p><p class="wk"><b>Skills:</b> '+b[3].join(' · ')+'</p><p class="wk"><b>Work on:</b> '+b[4].join(' · ')+'</p></div><em>'+c[i]+(c[i]===1?' player':' players')+'</em></div>'}).join('')+''}
 function playerAvatar(name,photo,extra){if(photo)return '<img class="portrait '+(extra||'')+'" src="'+photo+'" alt="'+esc(name)+'">';var raw=String(name||'Player').trim(),initials=(raw.slice(0,2)||'P').toLocaleUpperCase();return '<span class="portrait initial-avatar '+(extra||'')+'" role="img" aria-label="'+esc(name)+'">'+esc(initials)+'</span>'}
 function shareIconSVG(){return '<svg class="share-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.2M8.7 13.3l6.6 4.2"/></svg>'}
 function shareControl(action,label){return '<button class="shot-btn" data-a="'+action+'">'+shareIconSVG()+'<span>'+(label||'Share')+'</span></button>'}
@@ -3707,6 +3828,16 @@ function buildPostRecapSVG(rec,p){
     txt(W-pad-109,y+70,sgn(d),32,'#FFFFFF',700,'middle');
     y+=118+36;
   }
+  /* v50: Most Improved of the session (only the winner's own image shows it) */
+  var mw=rec.mw;
+  if(mw&&mw.n&&mw.n.indexOf(p.n)>=0){
+    var tie=mw.n.length>1,bh=124;
+    rect(pad,y,inner,bh,'#FFF6D6',20,'#D4A92D');
+    parts.push('<g transform="translate('+(pad+26)+','+(y+30)+') scale(1.9)" stroke="#9A6B12" stroke-width="2.2" stroke-linejoin="round"><path d="M7 3h22v7c0 8-5 13-11 13S7 18 7 10z" fill="#F4C542"/><path d="M7 7H3v4c0 5 3 8 9 8M29 7h4v4c0 5-3 8-9 8" fill="none"/><path d="M18 23v6M11 31h14" fill="none" stroke-width="3" stroke-linecap="round"/><path d="M11 29h14v3H11z" fill="#D6A32B"/></g>');
+    txt(pad+130,y+48,'MOST IMPROVED OF THE SESSION'+(tie?' (TIED)':''),18,'#8A6A10',700);
+    txt(pad+130,y+96,'You gained '+sgn(mw.d)+' rating',42,'#102D3B',700);
+    y+=bh+36;
+  }
   /* matches */
   if(shown.length){
     txt(pad,y+22,'YOUR MATCHES',20,'#607783',700);y+=44;
@@ -3762,7 +3893,7 @@ function exportPanelShot(id,title,opt){
 function board(){
   var ps=pstats(S.hist),lv=S.lbv||'all',pres=allNames(),inLb=function(n){return S.p[n].w+S.p[n].l>0||pres.indexOf(n)>=0},gm=function(n,v){return v==='all'?true:v==='beg'?S.p[n].r<BEGMAX:S.p[n].g===(v==='men'?'M':'W')},r=Object.keys(S.p).filter(function(n){return inLb(n)&&gm(n,lv)}).map(function(n){var p=S.p[n],q=ps[n]||{pf:0,pa:0};return {n:n,g:p.w+p.l,w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,s:p.s||levelOf(p.r),photo:p.photo||''}}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)});
   var rk=ranksFor(r),LT={all:'Overall',men:'Men’s',women:'Women’s',beg:'Beginner'},out='<h2>Leaderboard</h2><div class="seg lbseg" role="tablist">'+['all','men','women','beg'].map(function(v){return '<button role="tab" data-a="lbv" data-v="'+v+'" aria-selected="'+(lv===v)+'" aria-pressed="'+(lv===v)+'">'+LT[v]+' ('+Object.keys(S.p).filter(function(n){return inLb(n)&&gm(n,v)}).length+')</button>'}).join('')+'</div><h3 class="lbt">'+LT[lv]+' Leaderboard · Top Players</h3>';
-  if(!r.length){$('#board').innerHTML=out+'<p class="empty-q">'+(lv==='all'?'Add players and record results to build the leaderboard.':(lv==='beg'?'No Beginner players (rated 2.0–2.49) on the leaderboard yet.':'No '+(lv==='men'?'men':'women')+' on the leaderboard yet. Set each player’s gender in the Players tab.'))+'</p>';return}
+  if(!r.length){$('#board').innerHTML=out+'<p class="empty-q">'+(lv==='all'?'Add players and record results to build the leaderboard.':(lv==='beg'?'No Beginner players (rated 1.0–1.49) on the leaderboard yet.':'No '+(lv==='men'?'men':'women')+' on the leaderboard yet. Set each player’s gender in the Players tab.'))+'</p>';return}
   var podium=r.slice(0,3),rest=r.slice(3),podiumOrder=podium.length===3?[podium[1],podium[0],podium[2]]:podium;
   out+='<div class="podium">'+podiumOrder.map(function(p){var ix=r.indexOf(p),k=rk[ix],cl=k.r===1?'first':k.r===2?'second':'third',symbol=k.r===1?'🏆':k.r===2?'🥈':'🥉',place=k.r===1?'1st place':k.r===2?'2nd place':'3rd place';return '<article class="podium-card '+cl+'"><div class="podium-rank" aria-label="'+place+'" title="'+place+'"><span aria-hidden="true">'+symbol+'</span></div>'+playerAvatar(p.n,p.photo)+'<div class="pname">'+esc(p.n)+'</div><div class="pstars">'+starsH(p.s)+'</div><div class="pbadge">'+(unbeaten(p)?'Unbeaten':'Top '+k.r)+'</div><div class="pmetrics">'+p.g+' Games · '+p.w+' Won · '+p.l+' Lost</div></article>'}).join('')+'</div>';
   if(rest.length)out+='<div class="tbw rest-board"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+rest.map(function(p,i){var ix=i+3,k=rk[ix];return '<tr><td>'+(k.tie?'T'+k.r:k.r)+'</td><td>'+playerAvatar(p.n,p.photo)+esc(p.n)+' '+starsH(p.s)+(unbeaten(p)?' <small class="tie ub">Unbeaten</small>':'')+'</td><td>'+p.g+'</td><td class="w">'+p.w+'</td><td class="l">'+p.l+'</td></tr>'}).join('')+'</tbody></table></div>';
@@ -3817,6 +3948,7 @@ function render(){
     R('Format','Choose singles or doubles play.',G(b('fmt',4,'Doubles',S.size===4)+b('fmt',2,'Singles',S.size===2)),0,'setting-format')+
     R('Match Mode',HINT[S.mode]||HINT.balanced,G([['balanced','SmartFlow'],['line','FIFO'],['skill','Skill Match'],['record','Win/Loss']].map(function(m){return b('mode',m[0],m[1],S.mode===m[0])}).join(''),'settings-mode-options')+skillSubHTML(),3,'setting-mode')+
     R('Partner Rotation','Strict: every player partners with every other player before any pair plays together again (works in all four Match Modes). Standard: repeated partners are only discouraged. Strict may let a player wait slightly longer when it avoids a repeat partner.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-mode setting-rot')+
+    R('Lock In Partners','Locked pairs always play on the same team and are lined up together. Applies to matches created from now on: tap Generate or Add matches again to apply it to matches already lined up. Doubles only. In a Mixed match two players of the same gender cannot be teammates.',lockHTML(),3,'setting-mode setting-lock')+
     R('Match Time','Minutes per game. Set to 0 to turn the timer off.','<input id="mins" type="number" inputmode="numeric" min="0" max="120" value="'+S.mins+'" aria-label="Match time in minutes, 0 turns the timer off">',0,'setting-time')+
     R('Voice','Choose the voice used for match announcements.','<div class="voicebox"><select id="vsel" aria-label="Voice source"><option value="offline"'+(voiceMode()==='offline'?' selected':'')+'>Natural voice (offline after first download)</option><option value="device"'+(voiceMode()==='device'?' selected':'')+'>Device voice (system voice)</option></select><div id="vstat" class="vsl2">'+esc(VST)+'</div></div>',3,'setting-voice');
   var h=S.size/2,html='';
@@ -3863,7 +3995,7 @@ document.addEventListener('click',function(e){
   var b=e.target.closest('[data-a]');if(!b)return;
   var a=b.dataset.a,i=+b.dataset.i,v=b.dataset.v;if(a==='feedback-delete-cancel'){FB_DELETE_ARMED='';if(S.htab==='feedback')sess();return}if(a==='feedback-delete'){var fid=b.dataset.id||'';if(!fid)return;if(FB_DELETE_ARMED!==fid){FB_DELETE_ARMED=fid;if(S.htab==='feedback')sess();return}deleteFeedbackSubmission(fid);return}if(a==='sess-settings'){var sd=document.getElementById('sesscfg');if(sd&&!sd.open)sd.showModal();return}if(a==='sess-settings-close'){var sd2=document.getElementById('sesscfg');if(sd2&&sd2.open)sd2.close();return}if(a!=='rreset')rresetArmed=false;msg('');LM='';CMSG='';var was=armed;armed=false;var wd=delIdx;delIdx=-1;
   if(a==='reset'){if(was){Object.keys(S.p).forEach(function(n){var ob=S.p[n].r;S.p[n].w=S.p[n].l=0;S.p[n].o=0;delete S.p[n].lc;S.p[n].r=BASE[S.p[n].s];if(Math.abs(ob-S.p[n].r)>1e-9)logRate(n,ob,S.p[n].r,{adj:'Records reset'})});S.hist=[]}else armed=true}
-  else if(a==='rreset'){if(rresetArmed){Object.keys(S.p).forEach(function(n){var p=S.p[n],lev=p.s||levelOf(p.r||3.25);p.s=lev;p.r=BASE[lev]||3.25;p.rh=[];p.w=0;p.l=0;p.o=0;delete p.lc});S.hist=[];S.sessions=[];S.rstAt=Date.now();S.rsel='';rresetArmed=false;msg('Fresh start complete: ratings, rating history, previous sessions, match history, wins and losses have been cleared. Player list and skill levels were kept.')}else rresetArmed=true}
+  else if(a==='rreset'){if(rresetArmed){Object.keys(S.p).forEach(function(n){var p=S.p[n],lev=p.s||levelOf(p.r||BASE[3]);p.s=lev;p.r=BASE[lev]||BASE[3];p.rh=[];p.w=0;p.l=0;p.o=0;delete p.lc});S.hist=[];S.sessions=[];S.rstAt=Date.now();S.rsel='';rresetArmed=false;msg('Fresh start complete: ratings, rating history, previous sessions, match history, wins and losses have been cleared. Player list and skill levels were kept.')}else rresetArmed=true}
   else if(a==='bulkline'){var cf=$('#lineup-csv');if(cf)cf.click()}else if(a==='dupreport'){exportDUPRReport()}else if(a==='courts')setCourts(S.courts+(+v));
   else if(a==='fmt'){if(busy()){msg('Finish or clear the current and lined-up games before changing the format.');return}S.size=+v}
   else if(a==='mtype'){S.mt=v;S.games.forEach(function(_,i){S.ct[i]=v})}
@@ -3878,9 +4010,12 @@ document.addEventListener('click',function(e){
   
   else if(a==='mode')S.mode=v;
   else if(a==='rot')S.rot=(v==='on');
+  else if(a==='lk'){S.lk=(v==='on');S.asig=undefined}
+  else if(a==='lkadd'){var l1=$('#lk1'),l2=$('#lk2'),lerr=lockAdd(l1&&l1.value,l2&&l2.value);if(lerr){msg(lerr);return}msg('Partners locked. Tap Generate or Add matches to apply it to the line-up.')}
+  else if(a==='lkdel'){(S.lkp||[]).splice(+b.dataset.i,1);S.asig=undefined}
   else if(a==='sep'){S.sep=(v==='true');SGD=null;sgChanged()}
-  else if(a==='skgap'){S.skgap=Math.max(0,Math.min(5,skGap()+(+v)));S.asig=undefined}
-  else if(a==='sgadd'){var d0=SGD||S.sgr.map(function(r){return r.slice()}),l0=d0[d0.length-1];d0.push([Math.min(6,l0[1]),6]);SGD=d0}
+  else if(a==='skgap'){S.skgap=Math.max(0,Math.min(6,skGap()+(+v)));S.asig=undefined}
+  else if(a==='sgadd'){var d0=SGD||S.sgr.map(function(r){return r.slice()}),l0=d0[d0.length-1];d0.push([Math.min(7,l0[1]),7]);SGD=d0}
   else if(a==='sgdel'){var d1=SGD||S.sgr.map(function(r){return r.slice()}),r1=d1.splice(i,1)[0];if(d1.length&&r1){var nb=d1[i-1]||d1[0];if(i>0)nb[1]=Math.max(nb[1],r1[1]);else nb[0]=Math.min(nb[0],r1[0])}SGD=d1}
   else if(a==='sgsave'){if(SGD&&!sgValidate(SGD).length){S.sgr=SGD.map(function(r){return r.slice()}).sort(function(x,y){return x[0]-y[0]||x[1]-y[1]});SGD=null;sgChanged();msg('Skill groups saved. Unassigned matches were re-checked against the new groups.')}}
   else if(a==='sgreset')SGD=null;
@@ -3891,14 +4026,15 @@ document.addEventListener('click',function(e){
   else if(a==='ret'){retMatch(i)}
   else if(a==='rm'){var nm=S.queue.splice(i,1)[0],aff=S.lineup.filter(function(m){return m.pl&&m.pl.indexOf(nm)>=0}).length;if(aff)msg(nm+' left, so '+aff+(aff===1?' lined-up game needs':' lined-up games need')+' a replacement player.')}
   else if(a==='gd'){var p2=S.p[S.queue[i]];p2.g=p2.g==='M'?'W':p2.g==='W'?'':'M'}
-  else if(a==='lv'){var p=S.p[S.queue[i]],rb0=p.r;p.s=p.s%6+1;p.r=BASE[p.s];logRate(S.queue[i],rb0,p.r,{adj:'Level changed to '+LV[p.s]})}
+  else if(a==='lv'){var p=S.p[S.queue[i]],rb0=p.r;p.s=p.s%7+1;p.r=BASE[p.s];logRate(S.queue[i],rb0,p.r,{adj:'Level changed to '+LV[p.s]})}
   else if(a==='unsched')S.sched.splice(i,1);
   else if(a==='pstat'){openStats(b.dataset.n);return}
   else if(a==='tab')S.tab=v;
   else if(a==='lbv')S.lbv=v;
+  else if(a==='rv')S.rv=v==='a'?'a':'s';
   else if(a==='shotboard'){exportPanelShot('board','Leaderboard');return}
   else if(a==='shottop10'){exportPanelShot('board','Top 10 Players',{top10:true});return}
-  else if(a==='shotratings'){exportPanelShot('ratings','Ratings');return}
+  else if(a==='shotratings'){exportPanelShot('ratings',S.rv==='a'?'Most Improved · Overall':'Ratings');return}
   else if(a==='lslot'){openPick(i,+b.dataset.s);return}
   else if(a==='lrmp'){{S.lineup[i].src='manual';S.lineup[i].pl[+b.dataset.s]='';FLASH=i}}
   else if(a==='lfill'){var mm=S.lineup[i];{mm.src='manual';mm.pl=fit(mm.t,mm.pl.filter(Boolean),mm.grp);FLASH=i}}
@@ -4190,10 +4326,10 @@ function profilePage(){
   ['home','app','auth','live'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
   var el=$('#profilescreen');el.hidden=false;document.body.classList.add('profile-page');
   PROFILE_PUBLIC_PROGRAM=null;PROFILE_PROGRAM_READY=!PROFILE_MODE;
-  el.innerHTML='<div class="pr-card"><div class="pr-brand">COURTFLOW · PLAYER PROFILE</div><h2>Set Up Your Player Profile</h2><p class="pr-muted">Your profile is saved separately from individual sessions. You can use this link again to update it later.</p><form id="profileform"><label>Display Name<input id="pr-display" required maxlength="40" autocomplete="nickname" placeholder="Name shown in CourtFlow"></label><label>Full Name<input id="pr-full" required maxlength="80" autocomplete="name" placeholder="Your full name"></label><label>Gender<select id="pr-gender"><option value="">Prefer not to say</option><option value="M">Man</option><option value="W">Woman</option></select></label><label>Birthday<input id="pr-birthday" type="date" autocomplete="bday" max="'+new Date().toISOString().slice(0,10)+'"><small class="pr-birthday-note">Optional. Your birthday is kept private and is not shown to other players.</small></label><label>Playing Level<select id="pr-level"><option value="1">Newbie</option><option value="2">Novice</option><option value="3" selected>Low Intermediate</option><option value="4">High Intermediate</option><option value="5">Advanced</option><option value="6">Expert</option></select></label><div id="pr-rating-chart" class="pr-rating-chart"><b>Rating guide</b><p class="pr-muted">Choose the level that best reflects your current playing ability.</p></div><label>WhatsApp Number<input id="pr-wa" type="tel" maxlength="30" autocomplete="tel" placeholder="+971…"></label><label>Profile Photo<input id="pr-photo" type="file" accept="image/*"></label><div id="pr-preview" class="pr-preview">Photo preview</div><section id="pr-loyalty-section" class="pr-loyalty-section" hidden></section><div id="pr-error" role="alert"></div><button class="pr-save" type="submit">Save My Profile</button></form><div id="pr-done" hidden></div></div>';
+  el.innerHTML='<div class="pr-card"><div class="pr-brand">COURTFLOW · PLAYER PROFILE</div><h2>Set Up Your Player Profile</h2><p class="pr-muted">Your profile is saved separately from individual sessions. You can use this link again to update it later.</p><form id="profileform"><label>Display Name<input id="pr-display" required maxlength="40" autocomplete="nickname" placeholder="Name shown in CourtFlow"></label><label>Full Name<input id="pr-full" required maxlength="80" autocomplete="name" placeholder="Your full name"></label><label>Gender<select id="pr-gender"><option value="">Prefer not to say</option><option value="M">Man</option><option value="W">Woman</option></select></label><label>Birthday<input id="pr-birthday" type="date" autocomplete="bday" max="'+new Date().toISOString().slice(0,10)+'"><small class="pr-birthday-note">Optional. Your birthday is kept private and is not shown to other players.</small></label><label>Playing Level<select id="pr-level"><option value="1">Newbie</option><option value="2">Novice</option><option value="3" selected>Low Intermediate</option><option value="4">High Intermediate</option><option value="5">Advanced</option><option value="6">Expert</option><option value="7">Professional</option></select></label><div id="pr-rating-chart" class="pr-rating-chart"><b>Rating guide</b><p class="pr-muted">Choose the level that best reflects your current playing ability.</p></div><label>WhatsApp Number<input id="pr-wa" type="tel" maxlength="30" autocomplete="tel" placeholder="+971…"></label><label>Profile Photo<input id="pr-photo" type="file" accept="image/*"></label><div id="pr-preview" class="pr-preview">Photo preview</div><section id="pr-loyalty-section" class="pr-loyalty-section" hidden></section><div id="pr-error" role="alert"></div><button class="pr-save" type="submit">Save My Profile</button></form><div id="pr-done" hidden></div></div>';
   var f=$('#profileform'),photo='';
   if(PROFILE_EDIT){var portalShortcut=document.createElement('p');portalShortcut.className='pr-muted';portalShortcut.innerHTML='Already have a player profile? <a href="?player='+encodeURIComponent(PROFILE_EDIT)+'">Open My Player Home and Club Rewards</a>';f.parentNode.insertBefore(portalShortcut,f);}
-  $('#pr-rating-chart').innerHTML='<b>Rating guide</b><p class="pr-muted">Choose the level that best reflects your current playing ability.</p>'+BANDS.map(function(b,i){return '<div class="pr-band"><b>'+b[0]+' · '+b[1]+'</b><p>'+b[2]+'</p></div>'}).join('');
+  $('#pr-rating-chart').innerHTML='<b>Rating guide</b><p class="pr-muted">Choose the level that best reflects your current playing ability.</p>'+BANDS.map(function(b,i){return '<div class="pr-band b'+i+'"><div class="prh"><b>'+b[0]+'</b><span>'+b[1]+'</span></div><p>'+b[2]+'</p><p><b>Skills:</b> '+b[3].join(', ')+'.</p><p><b>Work on:</b> '+b[4].join(', ')+'.</p></div>'}).join('');
   $('#pr-photo').addEventListener('change',function(e){var file=e.target.files&&e.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){ $('#pr-error').textContent='Please choose an image.';return }var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),sc=Math.min(1,480/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);$('#pr-preview').innerHTML='<img alt="Profile photo preview" src="'+photo+'">'};im.src=rd.result};rd.readAsDataURL(file)});
   if(PROFILE_MODE){pRpc('cf_get_public_loyalty_program',{p_invite:PROFILE_MODE}).then(function(d){renderPublicLoyaltyOption(d||null)}).catch(function(err){console.warn('[CourtFlow] Rewards enrollment details unavailable:',err.message);var host=$('#pr-loyalty-section');if(host){host.hidden=true}}).finally(function(){PROFILE_PROGRAM_READY=true})}
   if(PROFILE_EDIT){try{pRpc('cf_player_remember_token',{p_edit:PROFILE_EDIT}).catch(function(){})}catch(e){}pRpc('cf_get_player_profile',{p_edit:PROFILE_EDIT}).then(function(d){if(!d)throw new Error('This edit link is invalid. Ask the organizer for a new one.');$('#pr-display').value=d.display_name||'';$('#pr-full').value=d.full_name||'';$('#pr-level').value=d.level||3;$('#pr-gender').value=d.gender||'';$('#pr-wa').value=d.whatsapp||'';$('#pr-birthday').value=d.birthday||'';photo=d.photo||'';if(photo)$('#pr-preview').innerHTML='<img alt="Current profile photo" src="'+photo+'">';if(d.loyalty_enrolled)$('#pr-error').textContent='Your profile is already enrolled in Rewards.'}).catch(function(err){$('#pr-error').textContent=err.message})}
@@ -4269,7 +4405,7 @@ window.addEventListener('online',function(){LOYALTY_PENDING_PAUSED=false;process
 
 function parseCSV(text){var rows=[],row=[],v='',q=false;for(var i=0;i<text.length;i++){var c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===','){row.push(v.trim());v=''}else if(c==='\n'){row.push(v.trim());rows.push(row);row=[];v=''}else if(c!=='\r')v+=c}if(v.length||row.length){row.push(v.trim());rows.push(row)}return rows.filter(function(r){return r.some(Boolean)})}
 function downloadCSV(name,rows){var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}
-function importPlayerCSV(file,mode){if(!file)return;var rd=new FileReader();rd.onload=function(){var rows=parseCSV(rd.result||'');if(rows.length<2){alert('CSV needs a header row and at least one player.');return}var h=rows.shift().map(function(x){return x.toLowerCase().replace(/[ _-]/g,'')}),idx=function(names){for(var i=0;i<names.length;i++){var n=h.indexOf(names[i]);if(n>=0)return n}return -1},ni=idx(['name','displayname','player','playername']),gi=idx(['gender','sex']),li=idx(['level','skilllevel']),fi=idx(['fullname']),wi=idx(['whatsapp','phone']);if(ni<0){alert('CSV must include a Name or Display Name column.');return}var data=rows.map(function(r){return {name:(r[ni]||'').trim(),gender:gi>=0?(r[gi]||'').trim().toUpperCase():'',level:li>=0?parseInt(r[li],10):3,full:fi>=0?(r[fi]||'').trim():'',wa:wi>=0?(r[wi]||'').trim():''}}).filter(function(x){return x.name});if(!data.length){alert('No valid player names found.');return}if(mode==='line'){var added=0,skipped=0;data.forEach(function(x){if(allNames().some(function(n){return n.toLowerCase()===x.name.toLowerCase()})){skipped++;return}var g=x.gender==='M'||x.gender==='MAN'?'M':x.gender==='W'||x.gender==='WOMAN'?'W':'';add(x.name,Math.max(1,Math.min(6,x.level||3)),g);added++});render();msg('Bulk upload complete: '+added+' added, '+skipped+' duplicates skipped.');return}var invalid=data.filter(function(x){return !(['M','MAN','W','WOMAN'].includes(x.gender))||!x.level||x.level<1||x.level>6});if(invalid.length){alert(invalid.length+' row(s) need Gender (M/W) and Level (1–6). Correct the CSV and try again.');return}if(!confirm('Import '+data.length+' player profiles into the Player Directory? Existing profiles will not be overwritten.'))return;var done=0,skip=0,chain=Promise.resolve();data.forEach(function(x){chain=chain.then(function(){if(PROFILE_ROWS.some(function(p){return (p.display_name||'').toLowerCase()===x.name.toLowerCase()})){skip++;return}return tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player',{m:'POST',b:{p_id:null,p_display_name:x.name,p_gender:x.gender==='M'||x.gender==='MAN'?'M':'W',p_level:x.level,p_full_name:x.full,p_whatsapp:x.wa,p_photo:null},tok:t})}).then(function(){done++})})});chain.then(function(){PROFILE_ROWS=[];loadProfiles();alert('Directory import complete: '+done+' added, '+skip+' duplicates skipped.')}).catch(function(e){PROFILE_ROWS=[];loadProfiles();alert('Import stopped after '+done+' profiles. '+e.message)})};rd.readAsText(file)}
+function importPlayerCSV(file,mode){if(!file)return;var rd=new FileReader();rd.onload=function(){var rows=parseCSV(rd.result||'');if(rows.length<2){alert('CSV needs a header row and at least one player.');return}var h=rows.shift().map(function(x){return x.toLowerCase().replace(/[ _-]/g,'')}),idx=function(names){for(var i=0;i<names.length;i++){var n=h.indexOf(names[i]);if(n>=0)return n}return -1},ni=idx(['name','displayname','player','playername']),gi=idx(['gender','sex']),li=idx(['level','skilllevel']),fi=idx(['fullname']),wi=idx(['whatsapp','phone']);if(ni<0){alert('CSV must include a Name or Display Name column.');return}var data=rows.map(function(r){return {name:(r[ni]||'').trim(),gender:gi>=0?(r[gi]||'').trim().toUpperCase():'',level:li>=0?parseInt(r[li],10):3,full:fi>=0?(r[fi]||'').trim():'',wa:wi>=0?(r[wi]||'').trim():''}}).filter(function(x){return x.name});if(!data.length){alert('No valid player names found.');return}if(mode==='line'){var added=0,skipped=0;data.forEach(function(x){if(allNames().some(function(n){return n.toLowerCase()===x.name.toLowerCase()})){skipped++;return}var g=x.gender==='M'||x.gender==='MAN'?'M':x.gender==='W'||x.gender==='WOMAN'?'W':'';add(x.name,Math.max(1,Math.min(7,x.level||3)),g);added++});render();msg('Bulk upload complete: '+added+' added, '+skipped+' duplicates skipped.');return}var invalid=data.filter(function(x){return !(['M','MAN','W','WOMAN'].includes(x.gender))||!x.level||x.level<1||x.level>7});if(invalid.length){alert(invalid.length+' row(s) need Gender (M/W) and Level (1–7). Correct the CSV and try again.');return}if(!confirm('Import '+data.length+' player profiles into the Player Directory? Existing profiles will not be overwritten.'))return;var done=0,skip=0,chain=Promise.resolve();data.forEach(function(x){chain=chain.then(function(){if(PROFILE_ROWS.some(function(p){return (p.display_name||'').toLowerCase()===x.name.toLowerCase()})){skip++;return}return tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player',{m:'POST',b:{p_id:null,p_display_name:x.name,p_gender:x.gender==='M'||x.gender==='MAN'?'M':'W',p_level:x.level,p_full_name:x.full,p_whatsapp:x.wa,p_photo:null},tok:t})}).then(function(){done++})})});chain.then(function(){PROFILE_ROWS=[];loadProfiles();alert('Directory import complete: '+done+' added, '+skip+' duplicates skipped.')}).catch(function(e){PROFILE_ROWS=[];loadProfiles();alert('Import stopped after '+done+' profiles. '+e.message)})};rd.readAsText(file)}
 function exportDUPRReport(){if(!S.hist.length){alert('There are no completed scored matches to export yet.');return}var rows=[['Match Date','Session','Match Type','Format','Court','Team A Player 1','Team A Player 2','Team B Player 1','Team B Player 2','Team A Score','Team B Score','Winner','Player A1 DUPR ID','Player A2 DUPR ID','Player B1 DUPR ID','Player B2 DUPR ID']];S.hist.slice().reverse().forEach(function(m){var a=(m.a||[]).slice(),b=(m.b||[]).slice(),d=new Date(m.ts||Date.now());rows.push([d.toISOString(),S.sess&&S.sess.name||'',m.t||'Open',S.size===4?'Doubles':'Singles',m.c||'',a[0]||'',a[1]||'',b[0]||'',b[1]||'',m.s&&m.s[0]||'',m.s&&m.s[1]||'',m.w||'', '', '', '', ''])});downloadCSV('courtflow-dupr-match-report.csv',rows)}
 function profileHub(){
   var el=(S.view==='session'?$('#profilehub'):$('#homeprofilehub'))||$('#profilehub');if(!el)return;PROFILE_HUB_EL=el;if(el.dataset.ready==='1'){loadProfiles();return}el.dataset.ready='1';
@@ -4280,7 +4416,7 @@ function profileHub(){
 function loadProfiles(){if(!USER)return;tok().then(function(t){return api('/rest/v1/cf_player_profiles?select=id,display_name,full_name,level,gender,whatsapp,photo,birthday,created_at&order=display_name.asc',{tok:t})}).then(function(rows){PROFILE_ROWS=rows||[];lxTagNewProfiles();loadPlayerLinks();var restored=[],photosRestored=[],syncd=[];Object.keys(S.p||{}).forEach(function(n){var sp=S.p[n];if(!sp||!sp.profileId)return;var profile=PROFILE_ROWS.find(function(x){return x.id===sp.profileId});if(!profile)return;if(!sp.g&&profile.gender){var g=String(profile.gender).trim().toUpperCase();g=(g==='M'||g==='MAN'||g==='MALE')?'M':(g==='W'||g==='WOMAN'||g==='FEMALE'||g==='F')?'W':'';if(g){sp.g=g;restored.push(n)}}if(!sp.photo&&profile.photo){sp.photo=profile.photo;photosRestored.push(n)}
 /* v49: changes made to the player in the Player Pool are applied to the same player in the current session (level, gender, photo) */
 var pl=Math.round(+profile.level||0),pg=String(profile.gender||'').trim().toUpperCase();pg=(pg==='M'||pg==='MAN'||pg==='MALE')?'M':(pg==='W'||pg==='WOMAN'||pg==='FEMALE'||pg==='F')?'W':'';
-if(pl>=1&&pl<=6){if(sp.pl===undefined)sp.pl=pl;else if(sp.pl!==pl){sp.pl=pl;if(sp.s!==pl){var ob=sp.r;sp.s=pl;sp.r=BASE[pl];if(Math.abs(ob-sp.r)>1e-9)logRate(n,ob,sp.r,{adj:'Level changed in Player Pool to '+LV[pl]});syncd.push(n+' level')}}}
+if(pl>=1&&pl<=7){if(sp.pl===undefined)sp.pl=pl;else if(sp.pl!==pl){sp.pl=pl;if(sp.s!==pl){var ob=sp.r;sp.s=pl;sp.r=BASE[pl];if(Math.abs(ob-sp.r)>1e-9)logRate(n,ob,sp.r,{adj:'Level changed in Player Pool to '+LV[pl]});syncd.push(n+' level')}}}
 if(pg){if(sp.pg===undefined)sp.pg=pg;else if(sp.pg!==pg){sp.pg=pg;if(sp.g!==pg){sp.g=pg;syncd.push(n+' gender')}}}
 if((profile.photo||'')!==(sp.photo||'')){sp.photo=profile.photo||'';syncd.push(n+' photo')}});if(syncd.length){save();render();msg('Updated from Player Pool: '+syncd.slice(0,4).join(', ')+(syncd.length>4?' +'+(syncd.length-4)+' more':'')+'.')}if(restored.length||photosRestored.length)save();var restoredNotes=[];if(restored.length)restoredNotes.push('gender for '+restored.length+' existing '+(restored.length===1?'player':'players'));if(photosRestored.length)restoredNotes.push('profile photos for '+photosRestored.length+' existing '+(photosRestored.length===1?'player':'players'));if(restoredNotes.length)msg('Restored '+restoredNotes.join(' and ')+'.');drawProfiles()}).catch(function(e){var x=ph('ph-list');if(x)x.innerHTML='<p class="rec">Could not load profiles: '+esc(e.message)+'</p>'})}
 function memberTypeClass(tag){return tag==='founding'?'member-type-founding':tag==='monthly'?'member-type-monthly':tag==='pay-per-play'?'member-type-pay-per-play':'member-type-none'}
@@ -4295,7 +4431,7 @@ function drawProfiles(){
     return '<tr><td><div class="ph-directory-person">'+playerAvatar(nm,photo)+'<span><b>'+esc(nm)+'</b><small>'+esc(details)+'</small></span></div></td><td class="n"><b>'+count+'</b></td><td><select class="ph-member-select '+memberTypeClass(tag)+'" data-member-tag="'+esc(key)+'" aria-label="Membership type for '+esc(nm)+'"><option value=""'+(!tag?' selected':'')+'>Not tagged</option><option value="founding"'+(tag==='founding'?' selected':'')+'>Founding Member</option><option value="monthly"'+(tag==='monthly'?' selected':'')+'>Monthly Subscriber</option><option value="pay-per-play"'+(tag==='pay-per-play'?' selected':'')+'>Pay Per Play</option></select></td><td><span class="ph-profile-status '+(complete?'complete':'incomplete')+'">'+(complete?'Complete':'Incomplete')+'</span></td><td>'+playerLinkCell(p)+'</td><td><div class="ph-actions-inline"><button type="button" class="lv" data-pact="edit" data-id="'+esc(String(p.id||''))+'">Edit</button><button type="button" class="lv" data-pact="remove" data-id="'+esc(String(p.id||''))+'">Remove</button>'+addAction+rwBtn(p)+'</div></td></tr>';
   }).join('')+'</tbody></table></div>';
 }
-function showOrganizerProfileForm(id){var p=id?PROFILE_ROWS.find(function(x){return x.id===id}):null;if(id&&!p)return;var el=ph('ph-editor');if(!el){var list=ph('ph-list');if(!list)return;el=document.createElement('div');el.id='ph-editor';list.parentNode.insertBefore(el,list)}var photo=p&&p.photo||'';el.innerHTML='<form class="ph-editor" id="ph-organizer-form" data-id="'+(p?p.id:'')+'"><h4>'+(p?'Edit Player Profile':'Add Player Profile')+'</h4><p class="rec">Name, gender and playing level are required. Full name, WhatsApp and photo can be skipped; the profile will be marked incomplete.</p><div class="ph-grid"><label>Display Name *<input id="pho-display" required maxlength=40 value="'+esc(p&&p.display_name||'')+'"></label><label>Gender *<select id="pho-gender" required><option value="">Select gender</option><option value="M" '+(p&&p.gender==='M'?'selected':'')+'>Man</option><option value="W" '+(p&&p.gender==='W'?'selected':'')+'>Woman</option></select></label><label>Playing Level *<select id="pho-level" required>'+[['1','Newbie'],['2','Novice'],['3','Low Intermediate'],['4','High Intermediate'],['5','Advanced'],['6','Expert']].map(function(x){return '<option value="'+x[0]+'" '+((p&&+p.level===+x[0])||(!p&&x[0]==='3')?'selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label><label>Full Name<input id="pho-full" maxlength=80 value="'+esc(p&&p.full_name||'')+'"></label><label>WhatsApp Number<input id="pho-wa" type="tel" maxlength=30 placeholder="Optional" value="'+esc(p&&p.whatsapp||'')+'"></label><label>Birthday<input id="pho-birthday" type="date" value="'+esc(p&&p.birthday||'')+'"></label><label>Profile Photo<input id="pho-photo" type="file" accept="image/*"></label></div><img id="pho-preview" class="ph-photo-preview" src="'+(photo||'')+'" style="'+(photo?'':'display:none;')+'" alt="Photo preview"><div id="pho-rw" class="ph-rw"></div><div id="pho-error" role="alert"></div><div class="ph-actions-inline"><button class="lb" type="submit">Save Profile</button><button class="lv" type="button" data-pact="cancel-form">Cancel</button></div></form>';var form=el.querySelector('form');form._photo=photo;form.querySelector('#pho-photo').addEventListener('change',function(ev){var file=ev.target.files&&ev.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){form.querySelector('#pho-error').textContent='Please choose an image file.';return}var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),sc=Math.min(1,480/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);form._photo=c.toDataURL('image/jpeg',.72);var pr=form.querySelector('#pho-preview');pr.src=form._photo;pr.style.display='block'};im.src=rd.result};rd.readAsDataURL(file)});el.scrollIntoView({behavior:'smooth',block:'nearest'});rwFill(p)}
+function showOrganizerProfileForm(id){var p=id?PROFILE_ROWS.find(function(x){return x.id===id}):null;if(id&&!p)return;var el=ph('ph-editor');if(!el){var list=ph('ph-list');if(!list)return;el=document.createElement('div');el.id='ph-editor';list.parentNode.insertBefore(el,list)}var photo=p&&p.photo||'';el.innerHTML='<form class="ph-editor" id="ph-organizer-form" data-id="'+(p?p.id:'')+'"><h4>'+(p?'Edit Player Profile':'Add Player Profile')+'</h4><p class="rec">Name, gender and playing level are required. Full name, WhatsApp and photo can be skipped; the profile will be marked incomplete.</p><div class="ph-grid"><label>Display Name *<input id="pho-display" required maxlength=40 value="'+esc(p&&p.display_name||'')+'"></label><label>Gender *<select id="pho-gender" required><option value="">Select gender</option><option value="M" '+(p&&p.gender==='M'?'selected':'')+'>Man</option><option value="W" '+(p&&p.gender==='W'?'selected':'')+'>Woman</option></select></label><label>Playing Level *<select id="pho-level" required>'+[['1','Newbie'],['2','Novice'],['3','Low Intermediate'],['4','High Intermediate'],['5','Advanced'],['6','Expert'],['7','Professional']].map(function(x){return '<option value="'+x[0]+'" '+((p&&+p.level===+x[0])||(!p&&x[0]==='3')?'selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label><label>Full Name<input id="pho-full" maxlength=80 value="'+esc(p&&p.full_name||'')+'"></label><label>WhatsApp Number<input id="pho-wa" type="tel" maxlength=30 placeholder="Optional" value="'+esc(p&&p.whatsapp||'')+'"></label><label>Birthday<input id="pho-birthday" type="date" value="'+esc(p&&p.birthday||'')+'"></label><label>Profile Photo<input id="pho-photo" type="file" accept="image/*"></label></div><img id="pho-preview" class="ph-photo-preview" src="'+(photo||'')+'" style="'+(photo?'':'display:none;')+'" alt="Photo preview"><div id="pho-rw" class="ph-rw"></div><div id="pho-error" role="alert"></div><div class="ph-actions-inline"><button class="lb" type="submit">Save Profile</button><button class="lv" type="button" data-pact="cancel-form">Cancel</button></div></form>';var form=el.querySelector('form');form._photo=photo;form.querySelector('#pho-photo').addEventListener('change',function(ev){var file=ev.target.files&&ev.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){form.querySelector('#pho-error').textContent='Please choose an image file.';return}var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),sc=Math.min(1,480/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);form._photo=c.toDataURL('image/jpeg',.72);var pr=form.querySelector('#pho-preview');pr.src=form._photo;pr.style.display='block'};im.src=rd.result};rd.readAsDataURL(file)});el.scrollIntoView({behavior:'smooth',block:'nearest'});rwFill(p)}
 
 /* v29: enroll a manually-added player in Club Rewards (organizer side, same result as the registration-link opt-in) */
 
@@ -4512,7 +4648,7 @@ function liveSnap(){
     return o});
   var pv=lpreview(),lineup=S.lineup.map(function(m,i){var o={t:m.t,g:m.grp},x=pv[i];if(Array.isArray(x))split(o,x);else o.need=x;return o}),
       sched=S.sched.map(function(m){return split({},m)}),pres=allNames(),gp=function(p){return p.w+p.l},lps=pstats(S.hist),lrk=function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa}},
-      board=Object.keys(S.p).filter(function(n){return gp(S.p[n])>0||pres.indexOf(n)>=0}).sort(function(a,b){return rankCmp(lrk(a),lrk(b))||a.localeCompare(b)}).slice(0,120).map(function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {n:n,g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,photo:p.photo||'',rd:sessDelta(n),pv:sessStart(n),ld:p.r-sessStart(n),up:promo(n),x:p.g||'',h:(p.rh||[]).slice(-50).map(function(x){var o={t:x.t,sid:x.sid,b:+x.b.toFixed(3),a:+x.a.toFixed(3),d:+x.d.toFixed(3)};if(x.sn)o.sn=x.sn;if(x.res)o.res=x.res;if(x.sc)o.sc=x.sc;if(x.ty)o.ty=x.ty;if(x.tm)o.tm=x.tm;if(x.op)o.op=x.op;if(x.adj)o.adj=x.adj;return o}),hn:(p.rh||[]).length}}),
+      board=Object.keys(S.p).filter(function(n){return gp(S.p[n])>0||pres.indexOf(n)>=0}).sort(function(a,b){return rankCmp(lrk(a),lrk(b))||a.localeCompare(b)}).slice(0,120).map(function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {n:n,g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,photo:p.photo||'',rd:sessDelta(n),pv:sessStart(n),ld:p.r-sessStart(n),mi:miStats(n),up:promo(n),x:p.g||'',h:(p.rh||[]).slice(-50).map(function(x){var o={t:x.t,sid:x.sid,b:+x.b.toFixed(3),a:+x.a.toFixed(3),d:+x.d.toFixed(3)};if(x.sn)o.sn=x.sn;if(x.res)o.res=x.res;if(x.sc)o.sc=x.sc;if(x.ty)o.ty=x.ty;if(x.tm)o.tm=x.tm;if(x.op)o.op=x.op;if(x.adj)o.adj=x.adj;return o}),hn:(p.rh||[]).length}}),
       hist=S.hist.slice(0,10).map(function(m){return {c:m.c,a:m.a,b:m.b,w:m.w,s:m.s||null}});
   return {v:1,name:S.sess.name,size:S.size,courts:courts,lineup:lineup,sched:sched,board:board,hist:hist,hn:S.hist.length};
 }
@@ -4576,7 +4712,7 @@ function vt(a,k){return '<div class="mt '+k+'"><span class="tl">Team '+k.toUpper
 function vmu(c){var mid=c.s?'<div class="mid"><span>'+c.s[0]+'</span><i>–</i><span>'+c.s[1]+'</span></div>':'<span class="vsb">vs</span>';return '<div class="mu">'+vt(c.a,'a')+mid+vt(c.b,'b')+'</div>'}
 function liveInit(){
   ['home','app','auth'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
-  var L=$('#live'),D=null,upd=0,tab='courts',lb='all',err='';L.hidden=false;
+  var L=$('#live'),D=null,upd=0,tab='courts',lb='all',mv='s',err='';L.hidden=false;
   if(!cfgOk()){L.innerHTML='<div class="vgone"><h2>Live View Isn’t Available</h2><p class="lbn">This copy of CourtFlow isn’t connected to its online service yet.</p></div>';return}
   L.innerHTML='<div class="vhead"><div><b id="vname">Live Session</b><small id="vupd">Loading…</small></div><span class="vlive"><i></i>Live</span></div><div id="vmsg" role="status"></div><nav id="tabs" role="tablist" aria-label="Live view sections"></nav><section id="p-courts"><section id="courts"></section></section><section id="p-lineup" hidden><section id="lineup" class="lu"></section></section><section id="p-board" hidden><section id="board"></section></section><section id="p-hist" hidden><section id="hist"></section></section><section id="p-ratings" hidden><section id="ratings"></section></section>';
   var TB=[['courts','Courts'],['lineup','Line-Up'],['board','Leaderboard'],['ratings','Ratings'],['hist','History']];
@@ -4600,8 +4736,8 @@ function liveInit(){
     $('#lineup').innerHTML=h;
     var all=(d.board||[]).slice().sort(rankCmp),hasX=all.some(function(p){return p.x!==undefined}),mode=hasX?lb:'all',
       pick=function(v,p){return v==='all'?true:v==='beg'?p.r<BEGMAX:p.x===(v==='men'?'M':'W')},rows=all.filter(function(p){return pick(mode,p)}),rk=ranksFor(rows),LT={all:'Overall',men:'Men’s',women:'Women’s',beg:'Beginner'};
-    $('#board').innerHTML='<h2>Leaderboard</h2>'+(hasX?'<div class="seg lbseg" role="tablist">'+['all','men','women','beg'].map(function(v){return '<button role="tab" data-lb="'+v+'" aria-selected="'+(mode===v)+'" aria-pressed="'+(mode===v)+'">'+LT[v]+' ('+all.filter(function(p){return pick(v,p)}).length+')</button>'}).join('')+'</div><h3 class="lbt">'+LT[mode]+' Leaderboard · Top Players</h3>':'')+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+rows.map(function(p,i){var k=rk[i],md=p.g>0&&k.r<=3;return '<tr class="'+(md?'t3 k'+k.r:'')+(p.g?'':' unr')+'"><td>'+(md?medal(k.r,k.r===1?42:36):(k.tie?'T'+k.r:k.r))+'</td><td>'+esc(p.n)+(unbeaten(p)?' <small class="tie ub">Unbeaten</small>':'')+(md&&k.tie?' <small class="tie">Tied</small>':'')+'</td><td>'+p.g+'</td><td class="w">'+p.w+'</td><td class="l">'+p.l+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">'+(mode==='all'?'Results will appear here as matches finish.':mode==='beg'?'No Beginner players (rated 2.0–2.49) on the leaderboard yet.':'No '+(mode==='men'?'men':'women')+' on the leaderboard yet.')+'</p>');
-    $('#ratings').innerHTML=vRatings(d.board||[]);
+    $('#board').innerHTML='<h2>Leaderboard</h2>'+(hasX?'<div class="seg lbseg" role="tablist">'+['all','men','women','beg'].map(function(v){return '<button role="tab" data-lb="'+v+'" aria-selected="'+(mode===v)+'" aria-pressed="'+(mode===v)+'">'+LT[v]+' ('+all.filter(function(p){return pick(v,p)}).length+')</button>'}).join('')+'</div><h3 class="lbt">'+LT[mode]+' Leaderboard · Top Players</h3>':'')+(rows.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+rows.map(function(p,i){var k=rk[i],md=p.g>0&&k.r<=3;return '<tr class="'+(md?'t3 k'+k.r:'')+(p.g?'':' unr')+'"><td>'+(md?medal(k.r,k.r===1?42:36):(k.tie?'T'+k.r:k.r))+'</td><td>'+esc(p.n)+(unbeaten(p)?' <small class="tie ub">Unbeaten</small>':'')+(md&&k.tie?' <small class="tie">Tied</small>':'')+'</td><td>'+p.g+'</td><td class="w">'+p.w+'</td><td class="l">'+p.l+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="empty-q">'+(mode==='all'?'Results will appear here as matches finish.':mode==='beg'?'No Beginner players (rated 1.0–1.49) on the leaderboard yet.':'No '+(mode==='men'?'men':'women')+' on the leaderboard yet.')+'</p>');
+    $('#ratings').innerHTML=vRatings(d.board||[],mv);
     var hs=d.hist||[];
     $('#hist').innerHTML='<h2>History</h2>'+(hs.length?'<ul class="ml">'+hs.map(function(m,i){return mcard(m,i,d.hn-i)}).join('')+'</ul>':'<p class="empty-q">Finished matches and their scores appear here.</p>');
     tabsH();vtick();
@@ -4618,7 +4754,7 @@ function liveInit(){
       D=r.data;upd=Date.parse(r.updated_at)||Date.now();err='';draw();
     }).catch(function(){err=(navigator.onLine?'Can’t reach the server. Retrying…':'You’re offline.')+(D?' What you see may be out of date.':'');if(D)draw();else $('#vupd').textContent=err});
   }
-  document.addEventListener('click',function(e){var vr=e.target.closest('[data-vr]');if(vr){VR=vr.dataset.vr;draw();window.scrollTo(0,0);return}if(e.target.closest('[data-vrb]')){VR='';draw();return}var q=e.target.closest('[data-lb]');if(q){lb=q.dataset.lb;draw();return}var b=e.target.closest('[data-lv]');if(!b)return;tab=b.dataset.lv;tabsH()});
+  document.addEventListener('click',function(e){var vr=e.target.closest('[data-vr]');if(vr){VR=vr.dataset.vr;draw();window.scrollTo(0,0);return}if(e.target.closest('[data-vrb]')){VR='';draw();return}var q=e.target.closest('[data-lb]');if(q){lb=q.dataset.lb;draw();return}var mq=e.target.closest('[data-mv]');if(mq){mv=mq.dataset.mv==='a'?'a':'s';draw();return}var b=e.target.closest('[data-lv]');if(!b)return;tab=b.dataset.lv;tabsH()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
   window.addEventListener('online',load);
   var iv=setInterval(load,10000),tv=setInterval(function(){if(D)vtick()},1000);load();
