@@ -177,7 +177,7 @@ declare
 begin
   if coalesce(length(trim(p_display_name)),0) not between 1 and 40 then raise exception 'Display name must be 1–40 characters'; end if;
   if coalesce(length(trim(p_full_name)),0) not between 1 and 80 then raise exception 'Full name must be 1–80 characters'; end if;
-  if p_level is null or p_level not between 1 and 6 then raise exception 'Choose a valid playing level'; end if;
+  if p_level is null or p_level not between 1 and 7 then raise exception 'Choose a valid playing level'; end if;
   if coalesce(p_gender,'') not in ('','M','W') then raise exception 'Choose a valid gender'; end if;
   if length(coalesce(p_whatsapp,'')) > 30 then raise exception 'WhatsApp number is too long'; end if;
   if p_photo is not null and length(p_photo) > 700000 then raise exception 'Photo is too large. Please choose a smaller image'; end if;
@@ -265,7 +265,7 @@ begin
   if auth.uid() is null then raise exception 'Sign in as the organizer first'; end if;
   if coalesce(length(trim(p_display_name)),0) not between 1 and 40 then raise exception 'Display name must be 1–40 characters'; end if;
   if coalesce(p_gender,'') not in ('M','W') then raise exception 'Choose a gender'; end if;
-  if p_level is null or p_level not between 1 and 6 then raise exception 'Choose a playing level'; end if;
+  if p_level is null or p_level not between 1 and 7 then raise exception 'Choose a playing level'; end if;
   if length(coalesce(p_full_name,'')) > 80 then raise exception 'Full name is too long'; end if;
   if length(coalesce(p_whatsapp,'')) > 30 then raise exception 'WhatsApp number is too long'; end if;
   if p_photo is not null and length(p_photo) > 700000 then raise exception 'Photo is too large. Please choose a smaller image'; end if;
@@ -452,6 +452,7 @@ begin
     when 4 then 'High Intermediate'
     when 5 then 'Advanced'
     when 6 then 'Expert'
+    when 7 then 'Professional'
     else 'CourtFlow Player'
   end;
 
