@@ -130,7 +130,7 @@ dialog select{width:100%;margin:4px 0}
 #lineup .x{border:0;background:none;color:var(--muted);font-size:1.2rem;min-width:40px;min-height:40px;cursor:pointer}
 .court.held{outline:3px dashed var(--ball);outline-offset:2px}
 .hc{font:700 1.3rem 'Barlow Condensed',sans-serif;color:var(--ball)}
-.link2{margin-top:8px;min-height:40px;background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.9rem;cursor:pointer}
+.hdel{margin-left:16px;color:#b3261e!important}.link2{margin-top:8px;min-height:40px;background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.9rem;cursor:pointer}
 .tm{font:700 1.5rem 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
 .court.up{outline:4px solid var(--ball);outline-offset:2px}
 .court.up .tm{color:var(--ball)}
@@ -1634,6 +1634,23 @@ li.mq{outline:0}
 .cap-n{display:flex;flex-direction:column;min-width:0}.cap-n small{color:var(--muted)}
 .cap-r input{width:96px!important;flex:0 0 96px;box-sizing:border-box;text-align:center;padding:8px 6px}
 .cpm{color:var(--muted);font-weight:500}
+
+/* v69: Marquee Match Line-Up and "Move to game" */
+.mql{border:2px solid color-mix(in srgb,#9b4de6 55%,transparent);background:color-mix(in srgb,#9b4de6 7%,var(--panel));border-radius:16px;padding:12px 14px;margin:10px 0}
+.mqhd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.mqhd b{font-size:1.02rem;color:color-mix(in srgb,#7a2cf0 75%,var(--ink))}
+.mqhd small{color:var(--muted)}
+.mql ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}
+.mql li.mq{border:2px solid color-mix(in srgb,#9b4de6 50%,transparent);background:var(--panel);border-radius:14px;padding:10px}
+.mqact{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.mqact .link{color:color-mix(in srgb,#7a2cf0 70%,var(--ink));background:none;border:0;text-decoration:underline;font-weight:700;font-size:.8rem;cursor:pointer;padding:4px 2px}
+.mqc{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700}
+.mqc select{min-width:120px}
+.mvrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px;font-size:.8rem}
+.mvrow label{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.mvrow input{width:84px;box-sizing:border-box;text-align:center}
+.dz{outline:3px dashed #9b4de6!important;outline-offset:2px;background:color-mix(in srgb,#9b4de6 12%,transparent)}
+body.dragging .mql li.drag{box-shadow:0 8px 22px rgba(80,30,150,.35);z-index:5}
 </style>
 <style>
 /* CourtFlow Rewards: organizer card designer and public Club Rewards card */
@@ -2657,10 +2674,27 @@ function tsel(i){var v=S.ct[i]||'any';if(v==='rr'){v='any';S.ct[i]='any'}return 
 function score(i){var s=S.sc[i]||[],a=parseInt(s[0],10),b=parseInt(s[1],10);return isNaN(a)||isNaN(b)?null:[a,b]}
 function logMatch(i,w,s){var g=S.games[i],h=S.size/2;S.hist.unshift({c:i+1,a:g.slice(0,h),b:g.slice(h),w:w,s:s,g:(S.cm[i]&&S.cm[i].grp)||(g.every(isBeg)?'b':'o'),t:(S.cm[i]&&S.cm[i].t)||S.ct[i]||'any',ts:nowMs()});if(S.cm[i]&&S.cm[i].mq)S.hist[0].mq=1;S.hist=S.hist.slice(0,500)}
 function scin(i,k){var s=S.sc[i]||[];return '<input class="sc" type="number" min="0" max="99" inputmode="numeric" data-sc="'+k+'" data-i="'+i+'" value="'+(s[k]==null?'':s[k])+'" placeholder="Score" aria-label="Team '+(k?'B':'A')+' score">'}
+/* v71: delete one finished match from History and undo its win/loss and rating effects */
+function histDelete(i){
+  var m=S.hist[i];if(!m)return;
+  var n=S.hist.length-i;
+  if(!confirm('Delete Match '+n+' ('+m.a.join(' & ')+' vs '+m.b.join(' & ')+(m.s?', '+m.s[0]+'–'+m.s[1]:'')+')?\n\nThe match is removed from this session, and the win/loss record and rating change it gave each player are undone. This cannot be undone.'))return;
+  m.a.concat(m.b).forEach(function(nm){
+    var p=S.p[nm];if(!p)return;
+    var rt=m.rt&&m.rt[nm],rh=p.rh||[],k=-1,j;
+    for(j=rh.length-1;j>=0;j--){var e=rh[j];
+      if(!e.adj&&e.c===m.c&&(!rt||(Math.abs(e.b-rt[0])<1e-9&&Math.abs(e.a-rt[1])<1e-9))&&(!m.ts||!e.t||Math.abs(e.t-m.ts)<=60000)){k=j;break}}
+    var res=k>=0&&rh[k].res?rh[k].res:(m.a.indexOf(nm)>=0?(m.w==='A'?'W':'L'):(m.w==='B'?'W':'L'));
+    if(res==='W')p.w=Math.max(0,(p.w||0)-1);else p.l=Math.max(0,(p.l||0)-1);
+    if(k>=0){var d=rh[k].d||0;rh.splice(k,1);for(j=k;j<rh.length;j++){rh[j].b-=d;rh[j].a-=d}
+      p.r=Math.max(RMIN,Math.min(RMAX,p.r-d));keepLevel(nm)}
+  });
+  S.hist.splice(i,1);save();render();
+}
 var HISTQ='';
 function hist(){
   var all=S.hist.slice(),h=all.filter(function(m){return !HISTQ||m.a.concat(m.b).some(function(n){return n.toLowerCase().indexOf(HISTQ.toLowerCase())>=0})});
-  $('#hist').innerHTML='<h2>History</h2><input id="hist-search" type="search" value="'+esc(HISTQ)+'" placeholder="Search player name..." aria-label="Search match history by player name">'+(h.length?'<p class="lbn">Showing '+h.length+' matching '+(h.length===1?'match':'matches')+'. Select Edit score to correct a result.</p><ul class="ml">'+h.map(function(m){var i=all.indexOf(m);return mcard(m,i,all.length-i)+'<button class="link2" data-a="hedit" data-i="'+i+'">Edit score</button>'}).join('')+'</ul>':'<p class="empty-q">'+(all.length?'No matches found for that player.':'Finished matches and their scores appear here.')+'</p>');
+  $('#hist').innerHTML='<h2>History</h2><input id="hist-search" type="search" value="'+esc(HISTQ)+'" placeholder="Search player name..." aria-label="Search match history by player name">'+(h.length?'<p class="lbn">Showing '+h.length+' matching '+(h.length===1?'match':'matches')+'. Select Edit score to correct a result or Delete match to remove one.</p><ul class="ml">'+h.map(function(m){var i=all.indexOf(m);return mcard(m,i,all.length-i)+'<button class="link2" data-a="hedit" data-i="'+i+'">Edit score</button><button class="link2 hdel" data-a="hdel" data-i="'+i+'">Delete match</button>'}).join('')+'</ul>':'<p class="empty-q">'+(all.length?'No matches found for that player.':'Finished matches and their scores appear here.')+'</p>');
 }
 function short(t){
   var q=S.queue.filter(function(n){return !S.p[n].pa}),h=S.size/2,m=q.filter(function(n){return S.p[n].g==='M'}).length,w=q.filter(function(n){return S.p[n].g==='W'}).length,u=q.length-m-w,s;
@@ -2673,7 +2707,63 @@ function short(t){
 function nextSched(){for(var k=0;k<S.sched.length;k++)if(S.sched[k].every(function(n){return S.queue.indexOf(n)>=0}))return k;return -1}
 function present(){return S.queue.concat(flat(S.games.filter(Boolean)))}
 /* Next eligible match of ONE lineup, without changing anything. Beginner and Open Skill are never mixed or ranked against each other. */
-function lineupElig(g){var r=[];S.lineup.forEach(function(m,k){if(m&&m.grp===g&&matchValid(m,g))r.push(k)});return r}
+/* ---- Marquee Match Line-Up: tagged matches are "parked" (mqh) outside the regular line-up until the organizer places them ---- */
+function lnLen(){return S.lineup.filter(function(m){return m&&!m.mqh}).length}
+function mqList(){var r=[];S.lineup.forEach(function(m,i){if(m&&m.mqh)r.push(i)});return r}
+/* move a match into its group's regular line-up at a 1-based game position (also un-parks it). Returns the position used. */
+function lposTo(i,pos){
+  var m=S.lineup[i];if(!m)return 0;
+  m.mqh=0;
+  var g=m.grp,others=gidx(g).filter(function(k){return k!==i}).map(function(k){return S.lineup[k]});
+  S.lineup.splice(i,1);
+  var p=Math.max(1,Math.min(others.length+1,Math.floor(+pos)||1)),at;
+  if(p<=others.length)at=S.lineup.indexOf(others[p-1]);
+  else if(others.length)at=S.lineup.indexOf(others[others.length-1])+1;
+  else at=S.lineup.length;
+  S.lineup.splice(at,0,m);FLASH=at;return p}
+/* reorder inside the Marquee list */
+function mqMoveTo(f,t){var m=S.lineup[f],tg=S.lineup[t];if(!m||!tg||m===tg)return;S.lineup.splice(f,1);var at=S.lineup.indexOf(tg);if(t>f)at+=1;S.lineup.splice(at,0,m);FLASH=S.lineup.indexOf(m)}
+function mqShift(i,d){var L=mqList(),p=L.indexOf(i),t=p+d;if(p<0||t<0||t>=L.length)return;mqMoveTo(i,L[t])}
+/* put a specific lined-up (or parked) match straight onto an empty court (assigned; the organizer still presses Start Game) */
+function mqToCourt(i,c){
+  var m=S.lineup[i];if(!m)return {ok:false,msg:'That match is gone.'};
+  if(!(c>=0&&c<S.games.length))return {ok:false,msg:'That court does not exist.'};
+  if(S.games[c])return {ok:false,msg:'Court '+(c+1)+' already has a match.'};
+  var g=m.grp,wasParked=!!m.mqh,old=i;
+  m.mqh=0;
+  if(lineupElig(g).indexOf(i)<0){m.mqh=wasParked?1:0;var why=blockNote(m);return {ok:false,msg:'That match can’t start yet'+(why?': '+why:'. Check its players')+'.'}}
+  lposTo(i,1);
+  var r=assignCourt(c,g,false);
+  if(!r.ok||S.lineup.indexOf(m)>=0){
+    var k=S.lineup.indexOf(m);if(k>=0){S.lineup.splice(k,1);S.lineup.splice(Math.min(old,S.lineup.length),0,m)}
+    m.mqh=wasParked?1:0;return {ok:false,msg:(r&&r.msg)||'Couldn’t assign that match.'}}
+  return r}
+function lBadges(m){var full=m.pl.every(Boolean);
+  return (!full?'<span class="bd warn">Needs Players</span>':!okType(m.pl,m.t)?'<span class="bd warn">Check Match Type</span>':ovPresent(m)&&!ovOk(m)?'<span class="bd">Waiting for Players</span>':'')+(mFlag(m)?(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].pa&&!S.p[n].cl})?'<span class="bd warn">A player is OFF</span>':'')+(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].cl})?'<span class="bd warn">Game limit reached</span>':''):'')+(capOverM(m)?'<span class="bd warn" title="A player in this match is over their game limit">Over game limit</span>':'')}
+function mvRow(i,max,extra){return '<div class="mvrow"><label><span>Move to game</span><input type="number" min="1" max="'+max+'" inputmode="numeric" placeholder="e.g. 2" data-mvto="'+i+'" aria-label="Move this match to game number"></label><button type="button" class="lv" data-a="lpos" data-i="'+i+'">Move</button>'+(extra||'')+'</div>'}
+function mqCard(m,i,pos,cnt,fl,tyo){
+  var n1=pos+1,full=m.pl.every(Boolean),gl=m.grp==='b'?'Beginner':'Open Skill',
+  co=S.games.map(function(g,c){return '<option value="'+c+'"'+(g?' disabled':'')+'>Court '+(c+1)+(g?' (in use)':'')+'</option>'}).join('');
+  return '<li data-i="'+i+'" class="mq'+(i===fl?' mv':'')+'"><div class="gh"><span class="grip" role="img" aria-label="Drag Marquee match '+n1+'" title="Drag to Up Next, an empty court, or a spot in the line-up">'+IC.grip+'</span><span class="gn">Marquee '+n1+'</span><span class="chip">'+gl+'</span><select class="tysel" data-gty="'+i+'" aria-label="Match type for Marquee '+n1+'">'+tyo(m.t)+'</select>'+lBadges(m)+
+    '<div class="la"><span class="mvb" role="group" aria-label="Reorder Marquee match '+n1+'"><button type="button" data-a="mqup" data-i="'+i+'" aria-label="Move earlier" title="Move earlier"'+(pos===0?' disabled':'')+'>'+IC.up+'</button><button type="button" data-a="mqdn" data-i="'+i+'" aria-label="Move later" title="Move later"'+(pos===cnt-1?' disabled':'')+'>'+IC.down+'</button></span>'+(full?'':'<button class="lv" data-a="lfill" data-i="'+i+'">Auto-Fill</button>')+'<button class="x" data-a="ldel" data-i="'+i+'" aria-label="Remove Marquee match '+n1+'">×</button></div></div>'+
+    '<div class="mqact"><button type="button" class="mqt on" data-a="mqnext" data-i="'+i+'">Up Next</button><label class="mqc"><span>Court</span><select data-mqc="'+i+'" aria-label="Send Marquee match '+n1+' to a court"><option value="">Send to…</option>'+co+'</select></label><button type="button" class="link" data-a="lmq" data-i="'+i+'">Remove tag</button></div>'+
+    mvRow(i,gidx(m.grp).length+1)+mslots(m,i)+'</li>'}
+function mqSection(fl,tyo){
+  var L=mqList();
+  return '<section class="lgrp mql"><div class="mqhd"><b>✦ Marquee Match Line-Up</b><small>'+(L.length?L.length+(L.length===1?' match':' matches')+' parked · kept out of the regular line-up':'Parked matches wait here until you place them')+'</small></div>'+
+    (L.length?'<p class="lbn">Drag a card by its handle onto <b>Up Next</b>, an <b>empty court</b> or a spot in the line-up below. Or use Up Next / Court / Move to game.</p><ol data-mq="1">'+L.map(function(i,pos){return mqCard(S.lineup[i],i,pos,L.length,fl,tyo)}).join('')+'</ol>':'<p class="lbn">Tap <b>✦ Marquee</b> on any match to park it here, or set one up directly.</p>')+
+    '<div class="lrow"><button class="sec" data-a="dlg" data-i="-1" data-g="o" data-mq="1">Set Up a Marquee Match</button></div></section>'}
+function mqProbe(){
+  var el=document.elementFromPoint(DR.cx,DR.cy),dz=null,hit=null;
+  if(el&&el.closest){
+    var ct=el.closest('.court[data-court]'),ol=el.closest('ol[data-g]'),li=ol?el.closest('li[data-i]'):null,un=el.closest('.unx');
+    if(ct){hit={k:'court',c:+ct.dataset.court};dz=ct}
+    else if(li){hit={k:'pos',j:+li.dataset.i,li:li};dz=li}
+    else if(un){hit={k:'next'};dz=un}}
+  [].forEach.call(document.querySelectorAll('.dz'),function(x){if(x!==dz)x.classList.remove('dz')});
+  if(dz)dz.classList.add('dz');
+  DR.hit=hit}
+function lineupElig(g){var r=[];S.lineup.forEach(function(m,k){if(m&&!m.mqh&&m.grp===g&&matchValid(m,g))r.push(k)});return r}
 function matchValid(m,g){
   if(!m||!m.pl||m.pl.length!==S.size||!m.pl.every(Boolean)||uq(m.pl).length!==m.pl.length)return false;
   if(!ovOk(m)||!okType(m.pl,m.t))return false;
@@ -2682,11 +2772,11 @@ function matchValid(m,g){
   if(m.id&&S.cm.some(function(x){return x&&x.id===m.id}))return false;
   return true}
 function liveNext(g,c){
-  if(S.lineup.length||S.hadLineup||avN()<S.size)return null;
+  if(lnLen()||S.hadLineup||avN()<S.size)return null;
   var t=S.ct[c]||'any',ix=sel(t,g);if(!ix)return null;
   return {kind:'queue',pl:teams(ix.map(function(x){return S.queue[x]}),t),grp:g,count:null}}
 function nextFor(g,c){
-  if(S.lineup.length||S.hadLineup){var ks=lineupElig(g);return ks.length?{kind:'lineup',m:S.lineup[ks[0]],pl:S.lineup[ks[0]].pl.slice(),grp:g,count:ks.length}:null}
+  if(lnLen()||S.hadLineup){var ks=lineupElig(g);return ks.length?{kind:'lineup',m:S.lineup[ks[0]],pl:S.lineup[ks[0]].pl.slice(),grp:g,count:ks.length}:null}
   return liveNext(g,c)}
 function eligGroups(c){return ['b','o'].filter(function(g){return !!nextFor(g,c)})}
 /* v49: why a lined-up match can't start yet (players still on another court, OFF, or a free slot) */
@@ -2707,7 +2797,7 @@ function quickMatch(g,c){
   var nm={t:best.t,pl:best.pl,src:'gen',grp:g,id:newMatchId(),q:++S.qseq,b:'q'+nowMs().toString(36)};if(sepOn())nm.sg=best.sg||sgMaj(best.pl);
   S.lineup.unshift(nm);S.hadLineup=true;return true}
 /* returns the groups for which a match was made */
-function quickFill(c){var made=[];if(!(S.lineup.length||S.hadLineup))return made;['b','o'].forEach(function(g){if(!nextFor(g,c)&&quickMatch(g,c))made.push(g)});return made}
+function quickFill(c){var made=[];if(!(lnLen()||S.hadLineup))return made;['b','o'].forEach(function(g){if(!nextFor(g,c)&&quickMatch(g,c))made.push(g)});return made}
 var VIC='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6v4h3l4 3V3L5 6H2z"/><path d="M11.5 5.5a3.5 3.5 0 010 5M13.5 3.5a6.5 6.5 0 010 9"/></svg>';
 function vbtn(k,i,extra,label){return '<button type="button" class="vbtn" data-a="say" data-k="'+k+'" data-i="'+i+'"'+(extra||'')+' aria-label="'+label+'" title="'+label+'">'+VIC+'</button>'}
 
@@ -2739,6 +2829,8 @@ function crtTxt(n,pl){var h=pl.length/2;return 'Court '+n+'. '+cfJ(pl.slice(0,h)
 function upTxt(pl){var h=pl.length/2;return 'Up-next. '+cfJ(pl.slice(0,h))+', versus. '+cfJ(pl.slice(h))+'. Players be ready.'}
 document.addEventListener('change',function(e){var t=e.target;if(!t||!t.dataset||t.dataset.cap===undefined)return;var n=t.dataset.cap,p=S.p[n];if(!p)return;var v=Math.floor(+t.value);p.cap=v>0?Math.min(99,v):0;capSync();save();render();msg(p.cap?n+' is limited to '+p.cap+(p.cap===1?' game':' games')+' this session.'+(p.cl?' They have already played that many, so they are paused.':''):'Game limit removed for '+n+'.')});
 document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='capbox')CAPOPEN=e.target.open},true);
+document.addEventListener('change',function(e){var t=e.target;if(!t||!t.dataset||t.dataset.mqc===undefined)return;var c=parseInt(t.value,10),i=+t.dataset.mqc;if(!(c>=0))return;var r=mqToCourt(i,c);msg(r.ok?'Court '+(c+1)+': Marquee match assigned. Press Start Game when ready.':r.msg);save();render()});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.mvto!==undefined){e.preventDefault();var bt=e.target.parentNode.parentNode.querySelector('[data-a="lpos"]');if(bt)bt.click()}});
 function unp(n){return '<span class="unp"'+(isFounding(n)?' data-fm="1"':'')+'>'+esc(n)+fmStar(n)+' '+starsH(lvN(n))+'</span>'}
 function upNextHTML(){var pv=lpreview(),rows=[];['b','o'].forEach(function(g){var gi=gidx(g),i=gi[0],va=gi.filter(function(k){return matchValid(S.lineup[k],g)&&!lockedM(S.lineup[k])});if(va.length)i=va[0];if(i===undefined)return;var p=pv[i];if(!Array.isArray(p))return;var h=p.length/2,bn=va.length?'':blockNote(S.lineup[i]);rows.push('<div class="upr"><span class="unl">'+(g==='b'?'Beginner':'Open Skill')+'</span><div class="nb-m upnext-match"><span class="nt a"><em>TEAM A</em>'+p.slice(0,h).map(unp).join('')+'</span><i>VS</i><span class="nt b"><em>TEAM B</em>'+p.slice(h).map(unp).join('')+'</span></div>'+vbtn('l',i,'','Announce the up next match')+(bn?'<p class="lbn upwait">Can’t start yet: '+esc(bn)+'.</p>':'')+'</div>')});
   return '<div class="unx"><h3>Up Next</h3>'+(rows.length?rows.join(''):'<p class="lbn">No match is lined up yet. Tap Add Matches below.</p>')+'</div>'}
@@ -2846,7 +2938,7 @@ function assignCourt(c,g,startNow){
     if(pl.some(function(n){return S.queue.indexOf(n)<0||S.p[n].pa}))return fail('player','A player in that match is not available.');
     if(d.m&&d.m.id&&S.cm.some(function(x){return x&&x.id===d.m.id}))return fail('dup','That match is already assigned to a court.');
     S.queue=S.queue.filter(function(n){return pl.indexOf(n)<0});
-    if(d.kind==='lineup'){var k=S.lineup.indexOf(d.m);if(k<0)throw new Error('match gone');S.lineup.splice(k,1);if(!S.lineup.length)S.hadLineup=true}
+    if(d.kind==='lineup'){var k=S.lineup.indexOf(d.m);if(k<0)throw new Error('match gone');S.lineup.splice(k,1);if(!lnLen())S.hadLineup=true}
     pl.forEach(function(n){waitStop(n)});S.games[c]=pl.slice();S.cm[c]={id:d.m&&d.m.id||null,sg:(sepOn()&&d.m&&d.m.sg)||0,grp:g,src:d.kind,t:(d.m&&d.m.t)||S.ct[c]||'any',mq:(d.m&&d.m.mq)?1:0};S.em[c]=false;
     S.hd[c]=-1;/* assigned, NOT started: the organizer presses Start Game */
     var all=present();if(new Set(all).size!==all.length)throw new Error('duplicate player');
@@ -3007,14 +3099,14 @@ function lgenInfo0(cfg,g){
 /* ===== v26 Add Matches (append-only scheduler) ===== */
 var AMLOCK=false,AMLAST={};
 function protN(){return 0}
-function isProt(m){return false}
+function isProt(m){return !!(m&&m.mqh)}
 function mFlag(m){return !!m&&m.pl.some(function(n){return n&&S.p[n]&&S.p[n].pa})}
 function pblock(m){return false}
 /* Return Match to Line Up: the match on this court goes back to the TOP of the line-up exactly as it was (same teams, type, group), and its players wait again. */
 function retMatch(i){var g=S.games[i];if(!g)return;var cm=S.cm[i]||{},pl=g.slice(),grp=cm.grp==='b'||cm.grp==='o'?cm.grp:(pl.every(function(n){return isBeg(n)})?'b':'o');
   pl.forEach(waitStart);S.queue=pl.concat(S.queue.filter(function(n){return pl.indexOf(n)<0}));
   var m={t:cm.t||S.ct[i]||'any',pl:pl,src:'manual',grp:grp,id:(cm.id&&!S.lineup.some(function(x){return x&&x.id===cm.id}))?cm.id:newMatchId(),q:++S.qseq};
-  if(cm.sg)m.sg=cm.sg;if(cm.mq)m.mq=1;
+  if(cm.sg)m.sg=cm.sg;if(cm.mq){m.mq=1;m.mqh=1}
   S.lineup.unshift(m);S.hadLineup=true;S.games[i]=null;S.hd[i]=0;S.ends[i]=0;S.cs[i]=0;S.cm[i]=null;S.sc[i]=null;
   msg('Court '+(i+1)+': the match went back to the top of the '+GL[grp]+' line-up.')}
 function newMatchId(){return 'm'+nowMs().toString(36)+Math.random().toString(36).slice(2,8)}
@@ -3267,7 +3359,7 @@ function lset(i,si,n){var m=S.lineup[i];if(!m||!elig(n,m.grp))return;m.src='manu
    (1 court: not back-to-back; 2 courts: not the next 2 games; 3 courts: not the next 3 games). Measured inside each group's lineup order. */
 function gcount(act){var c={M:0,W:0,U:0};allNames().filter(function(n){return !act||!(S.p[n]&&S.p[n].pa)}).forEach(function(n){var g=S.p[n]&&S.p[n].g;c[g==='M'?'M':g==='W'?'W':'U']++});return c}
 function restW(){return Math.max(1,S.courts||1)}
-function gseq(g){return S.lineup.filter(function(m){return m.grp===g})}
+function gseq(g){return S.lineup.filter(function(m){return m.grp===g&&!m.mqh})}
 function restHit(seq,pos,n,W){for(var d=1;d<=W;d++){var a=seq[pos-d],b=seq[pos+d];if((a&&a.pl.indexOf(n)>=0)||(b&&b.pl.indexOf(n)>=0))return true}return false}
 function nearNames(seq,pos,W){var o=[];for(var d=1;d<=W;d++)[seq[pos-d],seq[pos+d]].forEach(function(m){if(m)m.pl.forEach(function(n){if(n&&o.indexOf(n)<0)o.push(n)})});return o}
 function restViol(seq,W){var v=0;seq.forEach(function(m,i){m.pl.forEach(function(n){if(!n)return;for(var d=1;d<=W;d++)if(seq[i+d]&&seq[i+d].pl.indexOf(n)>=0)v++})});return v}
@@ -3301,7 +3393,7 @@ function lswap(i1,s1,i2,s2){lswErr='';var A=S.lineup[i1],B=S.lineup[i2];if(!A||!
   if(x&&B.pl.some(function(n,k){return n===x&&k!==s2}))return false;
   if(y&&A.pl.some(function(n,k){return n===y&&k!==s1}))return false;
   A.pl[s1]=y||'';B.pl[s2]=x;FLASH=i2;return true}
-function gidx(g){var r=[];S.lineup.forEach(function(m,i){if(m.grp===g)r.push(i)});return r}
+function gidx(g){var r=[];S.lineup.forEach(function(m,i){if(m.grp===g&&!m.mqh)r.push(i)});return r}
 function lmoveG(i,d){var m=S.lineup[i],G=gidx(m.grp),p=G.indexOf(i),t=d==='end'?G.length-1:p+d;if(t<0||t>=G.length||t===p)return;lmove(i,G[t])}
 function ltype(i,t){var m=S.lineup[i];if(!m)return;m.src='manual';m.t=t;m.pl=fit(t,m.pl.filter(Boolean),m.grp);FLASH=i}
 function slotHTML(i,si,n){
@@ -3313,7 +3405,7 @@ function mslots(m,i){var h=S.size/2,t=function(k,a,b){var o='';for(var s2=a;s2<b
 function gameCard(m,i,pos,cnt,nxt,fl,tyo){var n1=pos+1,last=pos===cnt-1,full=m.pl.every(Boolean);
   return '<li data-i="'+i+'" class="'+(nxt.indexOf(i)>=0?'nx':'')+(i===fl?' mv':'')+(m.mq?' mq':'')+'"><div class="gh"><span class="grip" role="img" aria-label="Drag to reorder game '+n1+'" title="Drag to reorder">'+IC.grip+'</span><span class="gn">Game '+n1+'</span>'+(sepOn()&&m.sg?sgChip(m.sg):'')+'<select class="tysel" data-gty="'+i+'" aria-label="Match type for game '+n1+'">'+tyo(m.t)+'</select>'+(nxt.indexOf(i)>=0?'<span class="bd nx">Up-Next</span>'+(full?vbtn('l',i,'','Announce this up next match'):''):'')+
     (!full?'<span class="bd warn">Needs Players</span>':!okType(m.pl,m.t)?'<span class="bd warn">Check Match Type</span>':ovPresent(m)&&!ovOk(m)?'<span class="bd">Waiting for Players</span>':'')+(mFlag(m)?(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].pa&&!S.p[n].cl})?'<span class="bd warn">A player is OFF</span>':'')+(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].cl})?'<span class="bd warn">Game limit reached</span>':''):'')+(capOverM(m)?'<span class="bd warn" title="A player in this match is over their game limit">Over game limit</span>':'')+(restFlag(m)?'<span class="bd warn" title="A player here is also in a nearby game. With '+restW()+' court(s) they should rest '+restW()+' game(s).">Plays too soon</span>':'')+
-    '<div class="la"><button type="button" class="mqt'+(m.mq?' on':'')+'" data-a="lmq" data-i="'+i+'" aria-pressed="'+(m.mq?'true':'false')+'" title="'+(m.mq?'Remove the Marquee Match tag':'Tag as a Marquee Match')+'">✦ Marquee</button><span class="mvb" role="group" aria-label="Move game '+n1+'"><button type="button" data-a="lup" data-i="'+i+'" aria-label="Move game '+n1+' earlier" title="Move earlier"'+(pos===0?' disabled':'')+'>'+IC.up+'</button><button type="button" data-a="ldown" data-i="'+i+'" aria-label="Move game '+n1+' later" title="Move later"'+(last?' disabled':'')+'>'+IC.down+'</button><button type="button" data-a="llast" data-i="'+i+'" aria-label="Move game '+n1+' to the end" title="Move to the end"'+(last?' disabled':'')+'>'+IC.last+'</button></span>'+(full?'':'<button class="lv" data-a="lfill" data-i="'+i+'">Auto-Fill</button>')+'<button class="x" data-a="ldel" data-i="'+i+'" aria-label="Remove game '+n1+'">×</button></div></div>'+mslots(m,i)+'</li>'}
+    '<div class="la">'+(m.mq?'<button type="button" class="mqt on" data-a="lmqp" data-i="'+i+'" title="Move this match back to the Marquee Match Line-Up">✦ To Marquee Line-Up</button>':'<button type="button" class="mqt" data-a="lmq" data-i="'+i+'" aria-pressed="false" title="Tag as a Marquee Match and move it to the Marquee Line-Up">✦ Marquee</button>')+'<span class="mvb" role="group" aria-label="Move game '+n1+'"><button type="button" data-a="lup" data-i="'+i+'" aria-label="Move game '+n1+' earlier" title="Move earlier"'+(pos===0?' disabled':'')+'>'+IC.up+'</button><button type="button" data-a="ldown" data-i="'+i+'" aria-label="Move game '+n1+' later" title="Move later"'+(last?' disabled':'')+'>'+IC.down+'</button><button type="button" data-a="llast" data-i="'+i+'" aria-label="Move game '+n1+' to the end" title="Move to the end"'+(last?' disabled':'')+'>'+IC.last+'</button></span>'+(full?'':'<button class="lv" data-a="lfill" data-i="'+i+'">Auto-Fill</button>')+'<button class="x" data-a="ldel" data-i="'+i+'" aria-label="Remove game '+n1+'">×</button></div></div>'+mvRow(i,cnt)+mslots(m,i)+'</li>'}
 function gopen(g){return S.gx&&S.gx[g]!==undefined?S.gx[g]:(g==='o'||gidx(g).length>0||activeNames().some(function(n){return elig(n,g)}))}
 function groupHTML(g,nxt,fl,tyo,sfx){
   if(g==='b'&&S.mode==='skill')return '';
@@ -3330,7 +3422,7 @@ function lineup(){
   var fl=FLASH;FLASH=-1;var sfx=S.size===4?' Doubles':' Singles',tyo=function(sv){return Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(sv===k?' selected':'')+'>'+TL[k]+sfx+'</option>'}).join('')},nxt=[];
   ['b','o'].forEach(function(g){var ks=lineupElig(g);if(ks.length)nxt.push(ks[0])});
   $('#lineup').className='lu';
-  $('#lineup').innerHTML='<h2>Match Line-Up</h2>'+
+  $('#lineup').innerHTML='<h2>Match Line-Up</h2>'+mqSection(fl,tyo)+
     '<div class="lgrid'+(gopen('b')&&gopen('o')&&S.mode!=='skill'?'':' one')+'">'+groupHTML('b',nxt,fl,tyo,sfx)+groupHTML('o',nxt,fl,tyo,sfx)+'</div>'+'';
 }
 var PK=null;
@@ -3615,13 +3707,13 @@ function dlgSelects(grp,t,pre){var q=dlgOpts(grp),C=scount(),on={};S.games.forEa
   return html}
 function dlgRefresh(){var grp=$('#dg').value,t=$('#dt').value,cur=[].map.call(document.querySelectorAll('#dlgbody [data-k]'),function(x){return x.value}).filter(function(n){return elig(n,grp)});
   $('#dlgsel').innerHTML=dlgSelects(grp,t,fit(t,cur,grp));$('#dmsg').textContent=''}
-function openDlg(court,grp){
+function openDlg(court,grp,mqPre){
   S.edit=null;var t0=S.lt||'any';
   if(!grp)grp=dlgOpts('o').length>=S.size?'o':dlgOpts('b').length>=S.size?'b':'o';
   if(dlgOpts(grp).length<S.size){msg('Add at least '+S.size+' '+GL[grp]+' players ('+(grp==='b'?'rated 1.0–1.49':'rated 1.5 and above')+') to set up a '+GL[grp]+' match.');return}
   var cs='<option value="-1">Add to Match Line-Up</option>'+S.games.map(function(g,i){return g?'':'<option value="'+i+'"'+(i===court?' selected':'')+'>Court '+(i+1)+' (Start Now)</option>'}).join('');
   var html='<h2>Set Up a Match</h2><label>Where<select id="dc">'+cs+'</select></label><label>Skill Group<select id="dg"><option value="b"'+(grp==='b'?' selected':'')+'>Beginner (rated 1.0–1.49)</option><option value="o"'+(grp==='o'?' selected':'')+'>Open Skill (rated 1.5 and above)</option></select></label><label>Type<select id="dt">'+Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(t0===k?' selected':'')+'>'+TL[k]+'</option>'}).join('')+'</select></label><p class="lbn">Only players in the chosen skill group are listed, using their current rating. Players fill in for the match type, fewest matches and closest ratings first. Change anyone you like.</p><label class="ck mqck"><input type="checkbox" id="dmq"> Tag as a Marquee Match ✦</label><div id="dlgsel">'+dlgSelects(grp,t0,fit(t0,[],grp))+'</div>';
-  $('#dlgbody').innerHTML=html;$('#dmsg').textContent='';$('#dlg').showModal();
+  $('#dlgbody').innerHTML=html;if(mqPre&&$('#dmq'))$('#dmq').checked=true;$('#dmsg').textContent='';$('#dlg').showModal();
 }
 function confirmDlg(){
   var n=[].map.call(document.querySelectorAll('#dlgbody [data-k]'),function(s){return s.value}),c=+$('#dc').value,ty=$('#dt').value,grp=$('#dg').value;
@@ -3634,7 +3726,7 @@ function confirmDlg(){
   if(c>=0&&off.length){$('#dmsg').textContent=off[0]+' is playing or paused right now. Add the match to the line-up instead.';return}
   if(c<0&&S.lineup.length>=60){$('#dmsg').textContent='You can line up up to 60 matches.';return}
   if(c>=0){S.queue=S.queue.filter(function(x){return n.indexOf(x)<0});S.games[c]=n;S.hd[c]=-1;S.cm[c]={id:null,grp:grp,src:'manual',t:S.ct[c]||'any',mq:mq}}
-  else{S.lineup.push({t:ty,pl:n,src:'manual',grp:grp,mq:mq});FLASH=S.lineup.length-1}
+  else{S.lineup.push({t:ty,pl:n,src:'manual',grp:grp,mq:mq,mqh:mq});FLASH=S.lineup.length-1}
   $('#dlg').close();
 }
 function tm(i){return S.ends[i]>0?'<span class="tm" data-end="'+S.ends[i]+'"></span>':(S.cs&&S.cs[i]>0?'<span class="tu" data-start="'+S.cs[i]+'" title="How long this match has been running">'+fmtClock(nowMs()-S.cs[i])+'</span>':'')}
@@ -4148,7 +4240,7 @@ function cardBody(pvs,pk,i){
   var line=function(g){var n=pvs[g].pl,h=n.length/2;return '<p class="apv"><b>'+GL[g]+':</b> '+n.slice(0,h).map(esc).join(' &amp; ')+' vs '+n.slice(h).map(esc).join(' &amp; ')+' '+vbtn('n',i,' data-g="'+g+'" data-c="'+i+'"','Announce the up next '+GL[g]+' match')+'</p>'};
   if(pk.length===1)return '<p class="nu">Up-Next · '+GL[pk[0]]+' '+vbtn('n',i,' data-g="'+pk[0]+'" data-c="'+i+'"','Announce the up next match')+'</p>'+mu(pvs[pk[0]].pl,{d:1,e:(pvs[pk[0]].m&&S.lineup.indexOf(pvs[pk[0]].m)>=0)?{k:'u',i:S.lineup.indexOf(pvs[pk[0]].m)}:null});
   if(pk.length===2)return '<p class="nu">Both lineups have a match ready. Tap Use Court to choose which one.</p>'+pk.map(line).join('');
-  return '<p>'+((S.lineup.length||S.hadLineup)?'No eligible matches are currently available.'+esc(noMatchWhy()):esc(short(S.ct[i]||'any')))+'</p>'}
+  return '<p>'+((lnLen()||S.hadLineup)?'No eligible matches are currently available.'+esc(noMatchWhy()):esc(short(S.ct[i]||'any')))+'</p>'}
 function openStats(n){
   var p=S.p[n];if(!p)return;var C=scount(),c=sc0(C,n),ma={},op={};
   S.hist.forEach(function(m){var A=m.a.indexOf(n)>=0,B=m.b.indexOf(n)>=0;if(!A&&!B)return;(A?m.a:m.b).forEach(function(x){if(x!==n)ma[x]=(ma[x]||0)+1});(A?m.b:m.a).forEach(function(x){op[x]=(op[x]||0)+1})});
@@ -4161,7 +4253,7 @@ function openStats(n){
   d.showModal()}
 setInterval(function(){if(S.sess&&S.view==='session'&&(S.tab==='players'||S.tab==='directory')&&!document.hidden&&!document.querySelector('dialog[open]')&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.cap!==undefined))render()},30000);
 
-function sweep(){if(!S.hadLineup||S.lineup.length||S.sched.length)return;S.games.forEach(function(g,i){if(!g){S.em[i]=true;S.hd[i]=0;S.ends[i]=0;S.cs[i]=0}});if(S.games.every(function(g){return !g}))S.hadLineup=false}
+function sweep(){if(!S.hadLineup||lnLen()||S.sched.length)return;S.games.forEach(function(g,i){if(!g){S.em[i]=true;S.hd[i]=0;S.ends[i]=0;S.cs[i]=0}});if(S.games.every(function(g){return !g}))S.hadLineup=false}
 var FS=false,FSAPI=false,WL=null;
 var PSEARCH='';
 function nextBar(){var c=0;for(var i=0;i<S.games.length;i++){if(!S.games[i]){c=i;break}}
@@ -4178,7 +4270,7 @@ function render(){
   CAPCV=null;if(S.sess)capSync();
   if(FS&&(S.tab!=='play'||S.view!=='session'||!S.sess))fsOff();
   lmig();stampAll();
-  if(S.lineup.length)S.hadLineup=true;
+  if(lnLen())S.hadLineup=true;
   /* Availability changed (player added, ON/OFF, removed, or moved between skill groups)? Recalculate ONLY unassigned matches, once. */
   if(S.sess){var sg=availSig(),once=!S.v26rb;if(S.asig===undefined)S.asig=sg;else if(S.asig!==sg)once=true;if(once){S.asig=sg;S.v26rb=1;var rbm=rebalanceAll();if(rbm)CMSG=(CMSG?CMSG+' ':'')+rbm}}
   autofill();sweep();
@@ -4203,10 +4295,10 @@ function render(){
     }else if(g){
       html+='<section class="court'+(S.cm[i]&&S.cm[i].mq?' mq':'')+'">'+hh+tm(i)+'</div><div class="surf">'+mu(g,{s:1,a:scin(i,0),b:scin(i,1),e:{k:'c',i:i}})+'</div><div class="row"><button class="btn wa" data-a="win" data-w="A" data-i="'+i+'">Team A Won</button><button class="btn wb" data-a="win" data-w="B" data-i="'+i+'">Team B Won</button></div>'+foot(i)+'</section>';
     }else if(S.em[i]){
-      html+='<section class="court emp"><div class="ch"><b>Court '+(i+1)+'</b><span>Empty</span></div><div class="surf empty"><p>'+(S.lineup.length||S.sched.length?'Court is empty. Upcoming matches are shown in the Match line-up.':'Court is empty.')+'</p></div><div class="row"><button class="btn" data-a="fill" data-i="'+i+'">Use This Court</button></div></section>';
+      html+='<section class="court emp" data-court="'+i+'"><div class="ch"><b>Court '+(i+1)+'</b><span>Empty</span></div><div class="surf empty"><p>'+(lnLen()||S.sched.length?'Court is empty. Upcoming matches are shown in the Match line-up.':'Court is empty.')+'</p></div><div class="row"><button class="btn" data-a="fill" data-i="'+i+'">Use This Court</button></div></section>';
     }else{
       var pvs=previews(i),pk=Object.keys(pvs);
-      html+='<section class="court">'+hh+'</div><div class="surf empty">'+cardBody(pvs,pk,i)+'</div><div class="row"><button class="btn" data-a="dlg" data-i="'+i+'">Pick Players</button><button class="btn go" data-a="start" data-i="'+i+'">Use Court</button></div><div class="cf"><button class="link" data-a="emp" data-i="'+i+'">Make Court Empty</button></div></section>';
+      html+='<section class="court" data-court="'+i+'">'+hh+'</div><div class="surf empty">'+cardBody(pvs,pk,i)+'</div><div class="row"><button class="btn" data-a="dlg" data-i="'+i+'">Pick Players</button><button class="btn go" data-a="start" data-i="'+i+'">Use Court</button></div><div class="cf"><button class="link" data-a="emp" data-i="'+i+'">Make Court Empty</button></div></section>';
     }
   });
   $('#courts').innerHTML=html;$('#courts').classList.toggle('four',S.courts===4);$('#upnext').innerHTML=upNextHTML();
@@ -4248,7 +4340,7 @@ document.addEventListener('click',function(e){
   else if(a==='amadd'){LMg=b.dataset.g;var amr=addMatches(LMg);LM=amr.msg}
   else if(a==='lgx'){var gx=S.gx||(S.gx={}),cur0=gx[v]!==undefined?gx[v]:true;gx[v]=!cur0}
   else if(a==='lclear'){S.lineup=[];S.hadLineup=false}
-  else if(a==='lclearg'){var cg=b.dataset.g;S.lineup=S.lineup.filter(function(m){return m.grp!==cg});if(!S.lineup.length)S.hadLineup=false}
+  else if(a==='lclearg'){var cg=b.dataset.g;S.lineup=S.lineup.filter(function(m){return m.grp!==cg||m.mqh});if(!S.lineup.length)S.hadLineup=false}
   else if(a==='go')S.hd[i]=0
   
   else if(a==='mode')S.mode=v;
@@ -4298,11 +4390,17 @@ document.addEventListener('click',function(e){
   else if(a==='home')S.view='home'
   else if(a==='resume'){S.view='session'}
   else if(a==='ledit'){openEdit(i);return}
+  else if(a==='hdel'){histDelete(i);return}
   else if(a==='hedit'){var hm=S.hist[i];if(!hm)return;var sa=prompt('Enter corrected Team A score:',hm.s?hm.s[0]:'');if(sa===null)return;var sb=prompt('Enter corrected Team B score:',hm.s?hm.s[1]:'');if(sb===null)return;sa=parseInt(sa,10);sb=parseInt(sb,10);if(!Number.isFinite(sa)||!Number.isFinite(sb)||sa<0||sb<0||sa===sb){alert('Enter valid non-tied scores.');return}hm.s=[sa,sb];hm.w=sa>sb?'A':'B';save();hist();return}
   else if(a==='lauto')S.lineup[i].pl=null;
   else if(a==='fs')fsOn();
   else if(a==='fsx')fsOff();
-  else if(a==='lmq'){var lmq=S.lineup[i];if(lmq)lmq.mq=lmq.mq?0:1}
+  else if(a==='lmq'){var lmq=S.lineup[i];if(lmq){if(!lmq.mq){lmq.mq=1;lmq.mqh=1;msg('Moved to the Marquee Match Line-Up.')}else{lmq.mq=0;lmq.mqh=0}}}
+  else if(a==='lmqp'){var lmp=S.lineup[i];if(lmp&&lmp.mq){lmp.mqh=1;msg('Moved to the Marquee Match Line-Up.')}}
+  else if(a==='mqnext'){var nx1=S.lineup[i];if(nx1){lposTo(i,1);msg('Moved to Up Next.')}}
+  else if(a==='mqup'){mqShift(i,-1)}
+  else if(a==='mqdn'){mqShift(i,1)}
+  else if(a==='lpos'){var pin=b.parentNode.querySelector('input'),pp=parseInt(pin&&pin.value,10);if(S.lineup[i]&&pp>=1){var pr=lposTo(i,pp);msg('Moved to game '+pr+'.')}else msg('Type the game number to move it to, for example 2.')}
   else if(a==='cmq'){if(S.games[i]){var cmo=S.cm[i]||(S.cm[i]={id:null,grp:S.games[i].every(isBeg)?'b':'o',src:'manual',t:S.ct[i]||'any'});cmo.mq=cmo.mq?0:1}}
   else if(a==='capclr'){Object.keys(S.p).forEach(function(n){S.p[n].cap=0});capSync();msg('All game limits were cleared.')}
   else if(a==='lup')lmoveG(i,-1);
@@ -4313,7 +4411,7 @@ document.addEventListener('click',function(e){
     else if(k==='l'&&S.lineup[i]){pl=S.lineup[i].pl;if(pl.every(Boolean)){speak(upTxt(pl));return}}
     else if(k==='n'){var dn=nextFor(b.dataset.g,+b.dataset.c);if(dn){pl=dn.pl;if(pl.every(Boolean)){speak(upTxt(pl));return}}}
     if(pl&&pl.every(Boolean))speak(pre+annTxt(pl));return}
-  else if(a==='dlg'){openDlg(i,b.dataset.g);return}
+  else if(a==='dlg'){openDlg(i,b.dataset.g,b.dataset.mq==='1');return}
   else if(a==='epk'){openEditP(b.dataset.k,i,+b.dataset.s);return}
   else if(a==='rsel'){S.rsel=v}
   else if(a==='rback'){S.rsel=''}
@@ -4325,6 +4423,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.loyMemberType){var sel=e.target,memberId=sel.dataset.loyMemberType;sel.disabled=true;loyaltyMirrorPoolTag(memberId,sel.value);tok().then(function(t){return api('/rest/v1/rpc/cf_set_loyalty_membership_type',{m:'POST',b:{p_member_id:memberId,p_membership_type:sel.value||null},tok:t})}).then(function(){LOYALTY_LOADED=false;LOYALTY_LOADING=false;loadLoyaltyAdmin()}).catch(function(err){alert('Could not update membership type: '+err.message);LOYALTY_LOADED=false;LOYALTY_LOADING=false;loadLoyaltyAdmin()}).finally(function(){sel.disabled=false});return}});
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.analyticsFrom!==undefined){S.analyticsFrom=e.target.value||'';save();sess();return}if(e.target&&e.target.dataset&&e.target.dataset.analyticsTo!==undefined){S.analyticsTo=e.target.value||'';save();sess();return}if(e.target&&e.target.dataset&&e.target.dataset.memberTag!==undefined){var mt=e.target.dataset.memberTag;S.memberTags=S.memberTags||{};if(e.target.value)S.memberTags[mt]=e.target.value;else delete S.memberTags[mt];save();loyaltyPushPoolTag(mt,e.target.value);drawProfiles();return}if(e.target.id==='feedback-session'){FB_SESSION=e.target.value;sess();return}if(e.target.dataset.gu!==undefined){gcfg(e.target.dataset.gg).uneven=e.target.checked;render();return}if(e.target.dataset.gapt!==undefined){gcfg(e.target.dataset.gg).apt=Math.max(0,Math.min(60,parseInt(e.target.value,10)||0));save();render();return}if(e.target.dataset.gstrict!==undefined){var gs=gcfg(e.target.dataset.gg);gs.strict=e.target.checked;if(gs.strict&&!(parseInt(gs.smin,10)>0))gs.smin=1;save();render();return}if(e.target.dataset.gsmin!==undefined){gcfg(e.target.dataset.gg).smin=Math.max(0,Math.min(99,parseInt(e.target.value,10)||0));save();render();return}if(e.target.dataset.gt){var gc=gcfg(e.target.dataset.gg),gk=e.target.dataset.gt;gc.t[gk]=e.target.checked;if(e.target.checked){gc.t.rr=false}render();return}if(/^gn-/.test(e.target.id)){gcfg(e.target.id.slice(3)).n=Math.max(1,Math.min(60,parseInt(e.target.value,10)||1));render();return}if(e.target.id==='carry'){S.carry=e.target.checked;save();return}if(e.target.dataset.ty!=null){S.ct[+e.target.dataset.ty]=e.target.value;S.auto=true;render();return}if(/^lt-/.test(e.target.id)){S.lt=e.target.value;save();render();return}if(e.target.id==='delay'){S.delay=Math.max(5,Math.min(600,parseInt(e.target.value,10)||60));render();return}if(e.target.id==='mins'){S.mins=Math.max(0,Math.min(120,parseInt(e.target.value,10)||0));render()}});
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.loyaltyAsset){loyaltyAssetChanged(e.target);return}});
+document.addEventListener('change',function(e){var t=e.target;if(!t||t.id!=='loy-vm-award')return;var l=document.getElementById('loy-vm-label'),k=t.value,vc=lxVc(LOYALTY_CONFIG),prev=l&&l.dataset.auto||'';if(l&&k!=='manual'&&vc.awards[k]&&(!l.value.trim()||l.value===prev)){l.value=vc.awards[k].label;l.dataset.auto=vc.awards[k].label}else if(l&&k==='manual'&&l.value===prev){l.value='';l.dataset.auto=''}});
 document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#loyalty-designer')){drawLoyaltyPreview()}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-loyalty]');if(!b)return;var a=b.dataset.loyalty;if(a==='save'){saveLoyaltyProgram(true)}else if(a==='draft'){saveLoyaltyProgram(false)}else if(a==='reset'){if(!confirm('Restore the default Club Rewards card design? Your current saved design will be replaced when you publish.'))return;LOYALTY_CONFIG=Object.assign({},LOYALTY_DEFAULTS);LOYALTY_FILES={};LOYALTY_LOADED=true;LOYALTY_LOADING=false;render()}else if(a==='new-link'){loyaltyMakeRegistrationLink()}else if(a==='copy-link'){var x=document.getElementById('loy-reg-url');if(x){x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){b.textContent='Copied'}).catch(function(){document.execCommand('copy')});else document.execCommand('copy')}}else if(a==='voucher-approve'||a==='voucher-cancel'){lxVoucherAction(b.dataset.id,a==='voucher-approve'?'approve':'cancel')}else if(a==='vd-remove'){var kk=b.dataset.k||'default',vd2=LOYALTY_CONFIG.voucherDesign=Object.assign({},LOYALTY_CONFIG.voucherDesign||{});vd2.images=Object.assign({},vd2.images||{});vd2.images[kk]='';delete LOYALTY_FILES['vd_'+kk];vdRefreshSlot(kk);drawVoucherPreview()}else if(a==='voucher-issue'){lxVoucherIssue()}else if(a==='redeem'){redeemLoyaltyReward()}else if(a==='reward-preset'){var rl=document.getElementById('loy-reward-label');if(rl){rl.value=b.dataset.v||'';drawLoyaltyPreview()}}else if(a==='reload'){LOYALTY_LOADED=false;LOYALTY_LOADING=false;LOYALTY_ERROR='';render()} });
 
@@ -4335,18 +4434,30 @@ function dragUpd(){if(!DR)return;var y=DR.cy+window.scrollY;DR.li.style.transfor
   var t=0;DR.mid.forEach(function(r,k){if(k!==DR.f&&r<y)t++});DR.t=t;
   var o=DR.items.filter(function(_,k){return k!==DR.f});
   DR.items.forEach(function(x){x.classList.remove('dropbefore','dropafter')});
-  if(t!==DR.f&&o.length)(t<o.length?o[t]:o[o.length-1]).classList.add(t<o.length?'dropbefore':'dropafter')}
+  if(t!==DR.f&&o.length)(t<o.length?o[t]:o[o.length-1]).classList.add(t<o.length?'dropbefore':'dropafter');if(DR.mq)mqProbe()}
 function dragEnd(ok){if(!DR)return;var d=DR;DR=null;clearInterval(d.iv);document.body.classList.remove('dragging');
-  d.li.classList.remove('drag');d.li.style.transform='';d.items.forEach(function(x){x.classList.remove('dropbefore','dropafter')});
-  var f=S.lineup.indexOf(d.m);if(ok&&f>=0&&document.body.contains(d.li)&&d.t!==d.f){lmove(f,gidx(d.m.grp)[d.t]);render()}}
+  d.li.classList.remove('drag');d.li.style.transform='';d.li.style.pointerEvents='';d.items.forEach(function(x){x.classList.remove('dropbefore','dropafter')});
+  [].forEach.call(document.querySelectorAll('.dz'),function(x){x.classList.remove('dz')});
+  var f=S.lineup.indexOf(d.m);if(!ok||f<0||!document.body.contains(d.li))return;
+  if(d.mq){
+    var h=d.hit;
+    if(h){var out='';
+      if(h.k==='court'){var r=mqToCourt(f,h.c);out=r.ok?'Court '+(h.c+1)+': Marquee match assigned. Press Start Game when ready.':r.msg}
+      else if(h.k==='next'){lposTo(f,1);out='Moved to Up Next.'}
+      else if(h.k==='pos'){var jm=S.lineup[h.j];if(!jm||jm.grp!==d.m.grp)out='Drop it on the '+GL[d.m.grp]+' line-up.';else{var pz=gidx(jm.grp).indexOf(h.j)+1,rc=h.li.getBoundingClientRect();if(d.cy>rc.top+rc.height/2)pz+=1;out='Moved to game '+lposTo(f,pz)+'.'}}
+      if(out)msg(out);save();render();return}
+    if(d.t!==d.f){var L=mqList();if(L[d.t]!==undefined){mqMoveTo(f,L[d.t]);render()}}
+    return}
+  if(d.t!==d.f){lmove(f,gidx(d.m.grp)[d.t]);render()}}
 document.addEventListener('pointerdown',function(e){var g=e.target.closest&&e.target.closest('.grip');if(!g||(e.pointerType==='mouse'&&e.button!==0))return;
   var li=g.closest('li'),items=[].slice.call(li.parentNode.children),m=S.lineup[+li.dataset.i];if(!m)return;
   DR={li:li,m:m,items:items,f:items.indexOf(li),t:items.indexOf(li),cy:e.clientY,y0:e.clientY+window.scrollY,
     mid:items.map(function(x){var r=x.getBoundingClientRect();return r.top+window.scrollY+r.height/2})};
   li.classList.add('drag');document.body.classList.add('dragging');
+  if(li.parentNode&&li.parentNode.dataset&&li.parentNode.dataset.mq){DR.mq=1;DR.cx=e.clientX;li.style.pointerEvents='none'}
   DR.iv=setInterval(function(){if(!DR)return;if(DR.cy<80)window.scrollBy(0,-14);else if(DR.cy>window.innerHeight-80)window.scrollBy(0,14);dragUpd()},30);
   e.preventDefault()});
-document.addEventListener('pointermove',function(e){if(DR){DR.cy=e.clientY;dragUpd();e.preventDefault()}});
+document.addEventListener('pointermove',function(e){if(DR){DR.cy=e.clientY;DR.cx=e.clientX;dragUpd();e.preventDefault()}});
 document.addEventListener('pointerup',function(){dragEnd(true)});
 document.addEventListener('pointercancel',function(){dragEnd(false)});
 $('#f').addEventListener('submit',function(e){e.preventDefault();var el=$('#in');add(el.value,+$('#sk').value,$('#gd').value);el.value='';el.focus();render()});
@@ -4694,11 +4805,11 @@ function lxVoucherPanel(){
   var pend=list.filter(function(v){return v.status==='pending'}).length;
   if(pend)out+='<div class="loy-status">'+pend+' voucher'+(pend===1?'':'s')+' waiting for your approval.</div>';
   out+=list.length?'<div class="tbw ph-directory-scroll"><table class="ph-directory-table lx-vtable"><thead><tr><th>Player</th><th>Award</th><th>Reward</th><th>Code</th><th>Status</th><th>Valid until</th><th>Actions</th></tr></thead><tbody>'+list.map(function(v){var act=v.status==='pending'?'<button type="button" class="lb" data-loyalty="voucher-approve" data-id="'+esc(v.id)+'">Approve</button><button type="button" class="lv" data-loyalty="voucher-cancel" data-id="'+esc(v.id)+'">Decline</button>':v.status==='available'?'<button type="button" class="lv" data-loyalty="voucher-cancel" data-id="'+esc(v.id)+'">Cancel</button>':'';return '<tr><td><b>'+esc(v.player_name||'Player')+'</b></td><td>'+esc(lxAwardTitle(v.award_type))+(v.session_name?'<br><small class="loy-muted">'+esc(v.session_name)+'</small>':'')+'</td><td>'+esc(v.label||'')+'</td><td><span class="lx-cardno">'+esc(v.code||'')+'</span></td><td>'+esc(stl[v.status]||v.status)+'</td><td>'+(v.expires_at?new Date(v.expires_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'–')+'</td><td><div class="ph-actions-inline">'+act+'</div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="loy-muted">No vouchers yet. Turn on Winner Vouchers above, save, and they appear here after a session ends.</p>';
-  out+='<h3>Give a voucher by hand</h3><div class="loy-grid"><label class="loy-field">Player<select id="loy-vm-player"><option value="">Choose a player…</option>'+profs.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.display_name||'Player')+'</option>'}).join('')+'</select></label><label class="loy-field">Reward<input id="loy-vm-label" maxlength="40" placeholder="Free Drink"></label><label class="loy-field">Valid for (days, blank = default)<input id="loy-vm-days" type="number" inputmode="numeric" min="0" max="365" placeholder="'+lxVc(LOYALTY_CONFIG).expiryDays+'"></label></div><button type="button" class="lb" data-loyalty="voucher-issue">Issue Voucher</button><div id="loy-vm-note" aria-live="polite"></div>';
+  out+='<h3>Give a voucher by hand</h3><div class="loy-grid"><label class="loy-field">Player<select id="loy-vm-player"><option value="">Choose a player…</option>'+profs.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.display_name||'Player')+'</option>'}).join('')+'</select></label><label class="loy-field">Award<select id="loy-vm-award"><option value="manual">Given by organizer</option>'+LX_AWARDS.map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</select></label><label class="loy-field">Reward<input id="loy-vm-label" maxlength="40" placeholder="Free Drink"></label><label class="loy-field">Valid for (days, blank = default)<input id="loy-vm-days" type="number" inputmode="numeric" min="0" max="365" placeholder="'+lxVc(LOYALTY_CONFIG).expiryDays+'"></label></div><button type="button" class="lb" data-loyalty="voucher-issue">Issue Voucher</button><div id="loy-vm-note" aria-live="polite"></div>';
   return out}
 function lxVoucherRefresh(){LOYALTY_LOADED=false;LOYALTY_LOADING=false;if(S.htab==='loyalty')loyaltyHub()}
 function lxVoucherAction(id,action){if(!id)return;tok().then(function(t){return api('/rest/v1/rpc/cf_set_voucher_status',{m:'POST',b:{p_id:id,p_action:action},tok:t})}).then(function(){lxVoucherRefresh()}).catch(function(e){LOYALTY_VOUCHER_ERR=e.message||'Could not update the voucher';LOYALTY_VOUCHERS=LOYALTY_VOUCHERS||[];loyaltyHub()})}
-function lxVoucherIssue(){var pid=(document.getElementById('loy-vm-player')||{}).value||'',label=((document.getElementById('loy-vm-label')||{}).value||'').trim(),dv=(document.getElementById('loy-vm-days')||{}).value,note=document.getElementById('loy-vm-note');if(!pid||!label){if(note){note.className='loy-error';note.textContent='Choose a player and type the reward.'}return}var days=String(dv||'').trim()===''?null:Math.max(0,Math.min(365,parseInt(dv,10)||0));tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_issue_voucher',{m:'POST',b:{p_profile_id:pid,p_label:label,p_expiry_days:days},tok:t})}).then(function(r){var d=Array.isArray(r)?r[0]:r;LOYALTY_NOTE='Voucher issued. Code: '+(d&&d.code||'');lxVoucherRefresh()}).catch(function(e){if(note){note.className='loy-error';note.textContent=e.message}})}
+function lxVoucherIssue(){var pid=(document.getElementById('loy-vm-player')||{}).value||'',label=((document.getElementById('loy-vm-label')||{}).value||'').trim(),dv=(document.getElementById('loy-vm-days')||{}).value,note=document.getElementById('loy-vm-note');if(!pid||!label){if(note){note.className='loy-error';note.textContent='Choose a player and type the reward.'}return}var days=String(dv||'').trim()===''?null:Math.max(0,Math.min(365,parseInt(dv,10)||0)),aw=(document.getElementById('loy-vm-award')||{}).value||'manual',body={p_profile_id:pid,p_label:label,p_expiry_days:days};if(aw!=='manual'&&LX_AWARDS.some(function(k){return k[0]===aw}))body.p_award_type=aw;tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_issue_voucher',{m:'POST',b:body,tok:t})}).then(function(r){var d=Array.isArray(r)?r[0]:r;LOYALTY_NOTE='Voucher issued'+(aw!=='manual'?' ('+lxAwardTitle(aw)+')':'')+'. Code: '+(d&&d.code||'');lxVoucherRefresh()}).catch(function(e){if(note){note.className='loy-error';note.textContent=/p_award_type|could not find|PGRST202|schema cache/i.test(String(e&&e.message||e))?'To choose an award, run supabase-v70-manual-voucher-award.sql in the Supabase SQL editor first.':e.message}})}
 function drawLoyaltyPreview(){var form=document.getElementById('loyalty-designer'),target=document.getElementById('loyalty-card-preview');if(!form||!target)return;var cfg=loyaltyConfigFromForm();target.innerHTML=loyaltyCardMarkup(cfg,'Sample Player','CF-SAMPLE1234',4,0,'CF-SAMPLE1234','founding')}
 function loyaltyConfigFromForm(){var c=Object.assign({},LOYALTY_DEFAULTS,LOYALTY_CONFIG||{}),active=document.getElementById('loy-active');if(active)c.isActive=!!active.checked;[['loy-club-name','clubName'],['loy-program-name','programName'],['loy-reward-label','rewardLabel'],['loy-color-one','backgroundColor1'],['loy-color-two','accentColor']].forEach(function(pair){var el=document.getElementById(pair[0]);if(el)c[pair[1]]=el.value||c[pair[1]]});c.backgroundColor1=loyaltySafeHex(c.backgroundColor1||c.primaryColor,'#0F2B3A');c.accentColor=loyaltySafeHex(c.accentColor||c.stampEarnedColor,'#D9E84B');c.primaryColor=c.backgroundColor1;c.backgroundColor2=lxDark(c.backgroundColor1,.35);c.secondaryColor=c.backgroundColor2;c.textColor=lxInk(c.backgroundColor1);c.mutedTextColor=lxMix(c.textColor,c.backgroundColor1,.22);c.stampEarnedColor=c.accentColor;c.stampEmptyColor=c.textColor;var st=document.getElementById('loy-stamp-target');if(st){var sn=parseInt(st.value,10);c.stampTarget=sn>=3&&sn<=20?sn:lxTarget(c)}else c.stampTarget=lxTarget(c);if(document.getElementById('loy-v-enabled')){var gv=function(id){var e=document.getElementById(id);return e?e.value:''},ck=function(id){var e=document.getElementById(id);return !!(e&&e.checked)},vv={enabled:ck('loy-v-enabled'),expiryDays:Math.max(0,Math.min(365,parseInt(gv('loy-v-days'),10)||0)),minPlayers:Math.max(0,Math.min(100,parseInt(gv('loy-v-minp'),10)||0)),minMatches:Math.max(0,Math.min(50,parseInt(gv('loy-v-minm'),10)||0)),ties:gv('loy-v-ties')==='first'?'first':'all',onePerPlayer:gv('loy-v-one')!=='0',approval:gv('loy-v-appr')==='manual'?'manual':'auto',awards:{}};LX_AWARDS.forEach(function(k){vv.awards[k[0]]={on:ck('loy-v-on-'+k[0]),label:(gv('loy-v-label-'+k[0])||'').replace(/\s+/g,' ').trim().slice(0,40)||'Free Session'}});c.vouchers=vv}if(document.getElementById('loy-vd-message')){var md=document.querySelector('input[name="loy-vd-mode"]:checked'),old=(LOYALTY_CONFIG&&LOYALTY_CONFIG.voucherDesign)||{},g2=function(id){var e=document.getElementById(id);return e?e.value:''};c.voucherDesign=lxVd({logoUrl:c.logoUrl,clubName:c.clubName,voucherDesign:{mode:md?md.value:'builder',color1:g2('loy-vd-color1'),color2:g2('loy-vd-color2'),message:g2('loy-vd-message'),images:old.images||{}}})}return c}
 function uploadLoyaltyAsset(file,kind){if(!file)return Promise.resolve(null);if(!/^image\/(png|jpeg|webp)$/.test(file.type))return Promise.reject(new Error('Please upload a PNG, JPG or WebP image.'));var max=2*1024*1024;if(file.size>max)return Promise.reject(new Error('The image must be 2 MB or smaller.'));var ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1],path=USER.id+'/'+Date.now()+'-'+(kind||'logo')+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;return tok().then(function(t){return fetch(CFG.url.replace(/\/$/,'')+'/storage/v1/object/cf-loyalty-assets/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+t,'Content-Type':file.type,'x-upsert':'false','Cache-Control':'3600'},body:file}).then(function(r){return r.text().then(function(txt){var j=null;try{j=txt?JSON.parse(txt):null}catch(e){}if(!r.ok)throw new Error((j&&(j.message||j.error))||('Image upload failed ('+r.status+')'));return CFG.url.replace(/\/$/,'')+'/storage/v1/object/public/cf-loyalty-assets/'+path.split('/').map(encodeURIComponent).join('/')})})})}
@@ -4988,7 +5099,7 @@ function liveSnap(){
     else if(S.em[i])o.st='empty';
     else{o.st='open';var pv=preview(i);if(pv)split(o,pv);else o.need=eligGroups(i).length>1?'Waiting for a lineup to be chosen':((S.lineup.length||S.hadLineup)?'No eligible matches right now':short(o.t))}
     return o});
-  var pv=lpreview(),lineup=S.lineup.map(function(m,i){var o={t:m.t,g:m.grp},x=pv[i];if(m.mq)o.mq=1;if(Array.isArray(x))split(o,x);else o.need=x;return o}),
+  var pv=lpreview(),lineup=S.lineup.map(function(m,i){if(m.mqh)return null;var o={t:m.t,g:m.grp},x=pv[i];if(m.mq)o.mq=1;if(Array.isArray(x))split(o,x);else o.need=x;return o}).filter(Boolean),
       sched=S.sched.map(function(m){return split({},m)}),pres=allNames(),gp=function(p){return p.w+p.l},lps=pstats(S.hist),lrk=function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa}},
       board=Object.keys(S.p).filter(function(n){return gp(S.p[n])>0||pres.indexOf(n)>=0}).sort(function(a,b){return rankCmp(lrk(a),lrk(b))||a.localeCompare(b)}).slice(0,120).map(function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {n:n,g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,photo:p.photo||'',rd:sessDelta(n),pv:sessStart(n),ld:p.r-sessStart(n),mi:miStats(n),up:promo(n),x:p.g||'',h:(p.rh||[]).slice(-50).map(function(x){var o={t:x.t,sid:x.sid,b:+x.b.toFixed(3),a:+x.a.toFixed(3),d:+x.d.toFixed(3)};if(x.sn)o.sn=x.sn;if(x.res)o.res=x.res;if(x.sc)o.sc=x.sc;if(x.ty)o.ty=x.ty;if(x.tm)o.tm=x.tm;if(x.op)o.op=x.op;if(x.adj)o.adj=x.adj;return o}),hn:(p.rh||[]).length}}),
       hist=S.hist.slice(0,10).map(function(m){return {c:m.c,a:m.a,b:m.b,w:m.w,s:m.s||null,mq:m.mq?1:0}});

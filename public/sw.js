@@ -2,7 +2,7 @@
  * Never resolve respondWith() with undefined: Safari requires a Response.
  */
 'use strict';
-var CACHE_NAME = 'courtflow-v115-export-players-v68';
+var CACHE_NAME = 'courtflow-v118-delete-match-v71';
 var CORE_FILES = [
   './',
   'index.html',
