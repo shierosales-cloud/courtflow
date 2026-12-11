@@ -3382,9 +3382,38 @@ function rebalance(g){
   /* v43: no catch-up swaps. Late arrivals join in normal order (by waiting time) and are never pulled ahead of players who are already waiting. */
   if(!(vac||fill||swp))return '';
   return GL[g]+' line-up updated: '+(vac?vac+(vac===1?' slot freed':' slots freed')+(fill?', ':''):'')+(fill?fill+(fill===1?' slot refilled':' slots refilled'):'')+((vac||fill)&&swp?', ':'')+(swp?swp+(swp===1?' spot':' spots')+' given to players with fewer matches':'')+(relaxed?' ('+relaxed+' slot'+(relaxed===1?'':'s')+' had to break the rest rule because no one else was free)':'')+'.'}
+/* v72: newcomers (added or turned ON) are worked into the line-up AFTER the first <courts> games of each group.
+   Games 1..courts (the ones about to go on court) are never touched by this, matches you edited by hand are skipped,
+   and you can still edit any slot yourself. A newcomer takes the slot of the player who has the most matches lined up. */
+function upNextHold(){return Math.max(1,S.courts||1)}
+function placeNewcomers(g,names){
+  var out=[],W=restW(),N=upNextHold();
+  names.forEach(function(n){
+    if(!S.p[n]||S.p[n].pa||!elig(n,g)||capHit(n))return;
+    var placed=0,first=0,sq=gseq(g).filter(function(x){return !lockedM(x)});
+    sq.forEach(function(m,pos){
+      if(pos<N||m.src==='manual'||m.mqh||!m.pl||m.pl.length!==S.size||!m.pl.every(Boolean)||m.pl.indexOf(n)>=0)return;
+      var full=gseq(g),fp=full.indexOf(m);if(fp<0||restHit(full,fp,n,W))return;
+      if(sepOn()&&m.sg&&!sgIn(n,m.sg))return;
+      var C=scount(),cn=sc0(C,n).t,best=null;
+      m.pl.forEach(function(q,qi){
+        var lm=lockMate(q);if(lm&&m.pl.indexOf(lm)>=0)return;
+        var np=m.pl.slice();np[qi]=n;if(!okType(np,m.t))return;
+        var cq=sc0(C,q).t;if(placed?cq<=cn+1:cq<=cn)return;
+        if(!best||cq>best.c||(cq===best.c&&q.localeCompare(best.q)<0))best={q:q,c:cq,np:np}});
+      if(best){m.pl=best.np;if(!placed)first=pos+1;placed++}});
+    if(placed)out.push({n:n,k:placed,first:first})});
+  return out}
 function rebalanceAll(){
   if(RBLOCK)return '';RBLOCK=true;
-  try{var o=[];['b','o'].forEach(function(g){var r=rebalance(g);if(r)o.push(r)});return o.length?o.join(' ')+' Matches already on a court or in progress were not changed.':''}
+  try{var o=[],cur={b:actG('b'),o:actG('o')},prev=S.act0,live=!!(lnLen()||S.hadLineup);
+    ['b','o'].forEach(function(g){var r=rebalance(g);if(r)o.push(r)});
+    var ins=[];
+    if(prev&&live)['b','o'].forEach(function(g){var nw=cur[g].filter(function(n){return (prev[g]||[]).indexOf(n)<0});if(!nw.length)return;
+      var r=placeNewcomers(g,nw);if(r.length)ins.push(r.map(function(x){return x.n}).join(', ')+' '+(r.length>1?'were':'was')+' added to the '+GL[g]+' line-up starting at Game '+r[0].first+'. Games 1 to '+upNextHold()+' were not changed.')});
+    S.act0=cur;
+    var all=o.concat(ins);
+    return all.length?all.join(' ')+' Matches already on a court or in progress were not changed.':''}
   finally{RBLOCK=false}}
 var lswErr='';
 function lswap(i1,s1,i2,s2){lswErr='';var A=S.lineup[i1],B=S.lineup[i2];if(!A||!B||(i1===i2&&s1===s2))return false;A.src='manual';B.src='manual';var x=A.pl[s1],y=B.pl[s2];
@@ -3519,7 +3548,7 @@ function endSession(){
     POST_PHONES={};POST_PHONE_LOADING=false;POST_PHONE_LOADED=false;
     queueLoyaltySessionStamps(String(sessionStart),S.sess.name,sessionAttendees,lxAwardCandidates(pl));
   }
-  S.games=S.games.map(function(){return null});S.hd=[];S.ends=[];S.cs=[];S.sc=[];S.em=[];S.queue=[];S.hist=[];S.lineup=[];S.sched=[];S.hadLineup=false;
+  S.games=S.games.map(function(){return null});S.hd=[];S.ends=[];S.cs=[];S.sc=[];S.em=[];S.queue=[];S.hist=[];S.lineup=[];S.sched=[];S.hadLineup=false;S.act0=null;
   Object.keys(S.p).forEach(function(n){S.p[n].w=S.p[n].l=0;S.p[n].o=0;S.p[n].pa=false;delete S.p[n].cap;delete S.p[n].cl;delete S.p[n].lc;delete S.p[n].at;delete S.p[n].act});
   S.sess=null;S.cm=[];S.asig=undefined;S.view='home';S.htab='prev';
 }
