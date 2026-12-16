@@ -130,7 +130,17 @@ dialog select{width:100%;margin:4px 0}
 #lineup .x{border:0;background:none;color:var(--muted);font-size:1.2rem;min-width:40px;min-height:40px;cursor:pointer}
 .court.held{outline:3px dashed var(--ball);outline-offset:2px}
 .hc{font:700 1.3rem 'Barlow Condensed',sans-serif;color:var(--ball)}
-.hdel{margin-left:16px;color:#b3261e!important}.lrefr{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 12px}.lrefr .lbn{flex:1 1 220px;margin:0}.mqun{margin-top:8px;width:100%;text-align:left}.link2{margin-top:8px;min-height:40px;background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.9rem;cursor:pointer}
+.hdel{margin-left:16px;color:#b3261e!important}.lrefr{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 12px}.lrefr .lbn{flex:1 1 220px;margin:0}.mqun{margin-top:8px;width:100%;text-align:left}.analytics-sub{margin:18px 0 6px;font-size:1rem;font-weight:800}
+.rc-ov{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 10px;overflow:auto}
+.rc-panel{background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--border,#ddd);border-radius:16px;padding:16px;width:min(640px,100%);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.rc-panel h3{margin:0 0 6px}.rc-panel h4{margin:14px 0 6px}.rc-panel textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--border,#ccc);border-radius:10px;padding:10px;background:var(--bg,#fff);color:inherit}
+.rc-act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.rc-row{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 0;border-top:1px solid var(--border,#eee)}.rc-row select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,#ccc);background:var(--bg,#fff);color:inherit;font:inherit}
+.rc-new{display:none;gap:8px}.rc-row.isnew .rc-new{display:flex}.rc-new select{flex:1}
+.rc-row:has([data-rcs] option[value="new"]:checked) .rc-new{display:flex}
+.rc-list{display:grid;gap:4px;max-height:34vh;overflow:auto}.rc-m{display:block;padding:4px 0}.rc-m small{opacity:.65;margin-left:6px}
+@media(min-width:820px){#courts.three,#courtwrap.fs #courts.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.link2{margin-top:8px;min-height:40px;background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.9rem;cursor:pointer}
 .tm{font:700 1.5rem 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
 .court.up{outline:4px solid var(--ball);outline-offset:2px}
 .court.up .tm{color:var(--ball)}
@@ -2315,7 +2325,7 @@ button:not(.gxh):not(.pk):not(.apick){justify-content:center}
 <section id="p-play"><div id="stats"></div><div id="courtwrap"><div class="cwh"><h2>Courts</h2><button type="button" class="fsb" data-a="fs"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>Full Screen</button><button type="button" class="fsb fsx" data-a="fsx"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"/></svg>Exit Full Screen</button></div><div id="cmsg" role="status" aria-live="polite"></div><section id="courts" aria-label="Courts"></section><section id="upnext" aria-label="Up Next"></section><div id="nextbar" aria-live="polite"></div></div><div id="sched"></div><section id="lineup" aria-label="Match line-up"></section></section>
 <aside id="p-players" hidden>
 <h2 id="qh">Players Line Up</h2><div id="qsum"></div>
-<div class="bulk-tools"><button type="button" class="lv" data-a="bulkline">Bulk Upload Players</button><button type="button" class="lv" data-a="exportplayers">Export Players (CSV)</button><button type="button" class="lv" data-a="dupreport">Export DUPR Match Report (CSV)</button><input id="lineup-csv" type="file" accept=".csv,text/csv" hidden></div><form id="f"><input id="in" placeholder="Name, or several separated by commas" autocomplete="off" aria-label="Player name"><select id="sk" aria-label="Skill level"><option value="1">Newbie (1.0)</option><option value="2">Novice (1.5)</option><option value="3" selected>Low Intermediate (2.5)</option><option value="4">High Intermediate (3.5)</option><option value="5">Advanced (4.5)</option><option value="6">Expert (5.5)</option><option value="7">Professional (6.0)</option></select><select id="gd" aria-label="Gender"><option value="">No Gender</option><option value="M">Man</option><option value="W">Woman</option></select><button>Add</button></form>
+<div class="bulk-tools"><button type="button" class="lv" data-a="bulkline">Bulk Upload Players</button><button type="button" class="lv" data-a="rcpaste">Paste Player List</button><button type="button" class="lv" data-a="exportplayers">Export Players (CSV)</button><button type="button" class="lv" data-a="dupreport">Export DUPR Match Report (CSV)</button><button type="button" class="lv" data-a="wtexpcur">Export Waiting Times (CSV)</button><input id="lineup-csv" type="file" accept=".csv,text/csv" hidden></div><form id="f"><input id="in" placeholder="Name, or several separated by commas" autocomplete="off" aria-label="Player name"><select id="sk" aria-label="Skill level"><option value="1">Newbie (1.0)</option><option value="2">Novice (1.5)</option><option value="3" selected>Low Intermediate (2.5)</option><option value="4">High Intermediate (3.5)</option><option value="5">Advanced (4.5)</option><option value="6">Expert (5.5)</option><option value="7">Professional (6.0)</option></select><select id="gd" aria-label="Gender"><option value="">No Gender</option><option value="M">Man</option><option value="W">Woman</option></select><button>Add</button></form>
 <div id="msg" aria-live="polite"></div>
 <div id="queue" class="tbw" aria-labelledby="qh"></div>
 <div id="scale"></div>
@@ -2940,7 +2950,8 @@ function assignCourt(c,g,startNow){
     if(d.m&&d.m.id&&S.cm.some(function(x){return x&&x.id===d.m.id}))return fail('dup','That match is already assigned to a court.');
     S.queue=S.queue.filter(function(n){return pl.indexOf(n)<0});
     if(d.kind==='lineup'){var k=S.lineup.indexOf(d.m);if(k<0)throw new Error('match gone');S.lineup.splice(k,1);if(!lnLen())S.hadLineup=true}
-    pl.forEach(function(n){waitStop(n)});S.games[c]=pl.slice();S.cm[c]={id:d.m&&d.m.id||null,sg:(sepOn()&&d.m&&d.m.sg)||0,grp:g,src:d.kind,t:(d.m&&d.m.t)||S.ct[c]||'any',mq:(d.m&&d.m.mq)?1:0};S.em[c]=false;
+    var wt=nowMs(),wsq=(S.wseq=(S.wseq||0)+1);S.wl=S.wl||[];pl.forEach(function(n){S.wl.push([wt,wsq,c+1,n,Math.round(waitActive(n,wt)/1000)])});
+    pl.forEach(function(n){waitStop(n)});S.games[c]=pl.slice();S.cm[c]={ws:wsq,id:d.m&&d.m.id||null,sg:(sepOn()&&d.m&&d.m.sg)||0,grp:g,src:d.kind,t:(d.m&&d.m.t)||S.ct[c]||'any',mq:(d.m&&d.m.mq)?1:0};S.em[c]=false;
     S.hd[c]=-1;/* assigned, NOT started: the organizer presses Start Game */
     var all=present();if(new Set(all).size!==all.length)throw new Error('duplicate player');
     return {ok:true,court:c,grp:g,pl:pl.slice(),msg:'Court '+(c+1)+': next '+GL[g]+' match assigned.'}
@@ -3288,10 +3299,24 @@ function capSync(){
   });
   return ch}
 function capOverM(m){if(!m||!m.pl)return false;var C=capC();return m.pl.some(function(n){return n&&capOf(n)>0&&sc0(C,n).t>capOf(n)})}
+/* v92: the membership ASSIGNED to a profile. An explicit Founding/Club tag wins; otherwise the Club Rewards membership type;
+   otherwise the Pool tag. (A default "Drop In" tag no longer hides a Founding / Club membership assigned in Club Rewards.) */
+function memberTypeForProfile(p){
+  if(!p)return '';var t=(S.memberTags||{})[profileTagKey(p)]||'',
+    m=(Array.isArray(LOYALTY_MEMBERS)?LOYALTY_MEMBERS:[]).filter(function(x){return x&&String(x.player_profile_id)===String(p.id)})[0],lt=m&&m.membership_type||'';
+  if(t==='founding'||t==='monthly')return t;
+  return lt||t}
+function lxReconcileTags(){
+  var T=(S.memberTags=S.memberTags||{}),ch=false;
+  (Array.isArray(LOYALTY_MEMBERS)?LOYALTY_MEMBERS:[]).forEach(function(m){if(!m||!m.player_profile_id||!m.membership_type)return;
+    var k='profile:'+m.player_profile_id,t=T[k]||'';
+    if((m.membership_type==='founding'||m.membership_type==='monthly')&&t!==m.membership_type&&(t===''||t==='pay-per-play')){T[k]=m.membership_type;ch=true}
+    else if(!t&&m.membership_type==='pay-per-play'){T[k]='pay-per-play';ch=true}});
+  if(ch)save();return ch}
 function memberTypeOf(n){
   var p=S.p[n];if(!p)return '';
+  var pr=typeof profileFor==='function'?profileFor(n):null;if(pr){var tp=memberTypeForProfile(pr);if(tp)return tp}
   var T=S.memberTags||{},id=p.profileId||p.id,t=id?T['profile:'+id]:'',k=playerNameKey(n);
-  if(!t&&typeof PROFILE_ROWS!=='undefined'&&Array.isArray(PROFILE_ROWS)){var r=PROFILE_ROWS.find(function(x){return x&&(playerNameKey(x.display_name)===k||playerNameKey(x.full_name)===k)});if(r)t=T[profileTagKey(r)]||''}
   if(!t)t=T['name:'+k]||'';
   if(!t&&typeof LOYALTY_MEMBERS!=='undefined'&&Array.isArray(LOYALTY_MEMBERS)){var m=LOYALTY_MEMBERS.find(function(x){return x&&((id&&String(x.player_profile_id)===String(id))||playerNameKey(x.player_name)===k)});if(m)t=m.membership_type||''}
   return t||''}
@@ -3399,7 +3424,7 @@ function refreshGroup(g){
     free=S.games.filter(function(x){return !x}).length,
     live=['b','o'].filter(function(x){return gseq(x).some(function(m){return !lockedM(m)})}).length||1,per=Math.max(1,Math.round(c/live)),
     cnt={},ws={},recent=S.games.filter(Boolean).map(function(x){return x.slice()}).slice(-W),changed=0,moved=0;
-  pool.forEach(function(n){cnt[n]=sc0(C,n).t;ws[n]=t0-waitLast(n,t0)});
+  var ws0={};pool.forEach(function(n){cnt[n]=sc0(C,n).t;ws[n]=t0-waitLast(n,t0);ws0[n]=ws[n]});
   seq.forEach(function(m,j){
     var T=t0+(j<free?0:(Math.floor((j-free)/per)+1)*D),pl;
     if(G.indexOf(m)<0){pl=m.pl}
@@ -3424,19 +3449,40 @@ function refreshGroup(g){
       else pl=m.pl}
     recent.push(pl.slice());if(recent.length>W+1)recent.shift();
     pl.forEach(function(n){if(ws[n]!==undefined)ws[n]=T+D})});
-  /* report the longest projected wait */
-  var mx=0;pool.forEach(function(n){mx=Math.max(mx,0)});
-  return {g:g,n:changed}}
+  /* newly activated players go into the first game after Up Next (Game 2) so they can catch up,
+     unless that would push out someone who is close to the wait limit */
+  var nw=(S.newc||[]).filter(function(n){return pool.indexOf(n)>=0}),placed=[],tgt=null,tj=-1;
+  seq.forEach(function(m,j){if(!tgt&&j>=N&&G.indexOf(m)>=0){tgt=m;tj=j}});
+  if(tgt&&nw.length){
+    var Tt=t0+(tj<free?0:(Math.floor((tj-free)/per)+1)*D),C2=scount();
+    nw.forEach(function(n){
+      if(tgt.pl.indexOf(n)>=0){placed.push(n);return}
+      if(seq.slice(0,N).some(function(m){return m.pl&&m.pl.indexOf(n)>=0}))return;
+      var best=null;
+      tgt.pl.forEach(function(q,qi){
+        if(nw.indexOf(q)>=0||(Tt+D-(ws0[q]===undefined?t0:ws0[q]))>=MAXWAIT)return;
+        var lm=lockMate(q);if(lm&&tgt.pl.indexOf(lm)>=0)return;
+        var np=tgt.pl.slice();np[qi]=n;if(!okType(np,tgt.t))return;
+        if(sepOn()&&tgt.sg&&!sgIn(n,tgt.sg))return;
+        var cq=sc0(C2,q).t;if(!best||cq>best.c||(cq===best.c&&q.localeCompare(best.q)<0))best={q:q,c:cq,np:np}});
+      if(!best)return;
+      tgt.pl=best.np;changed++;placed.push(n);
+      /* if she is also in one of the next games (rest rule), hand that slot to the player she replaced */
+      seq.forEach(function(m2,j2){if(j2<=tj||j2>tj+W||G.indexOf(m2)<0||m2.pl.indexOf(n)<0||m2.pl.indexOf(best.q)>=0)return;
+        var np2=m2.pl.slice();np2[np2.indexOf(n)]=best.q;if(okType(np2,m2.t))m2.pl=np2})});
+  }
+  S.newc=(S.newc||[]).filter(function(n){return pool.indexOf(n)<0});
+  return {g:g,n:changed,placed:placed}}
 function refreshLineup(){
   if(!lnLen())return 'There is no line-up to refresh yet. Tap Add Matches first.';
-  var out=[],tot=0;
-  ['b','o'].forEach(function(g){if(g==='b'&&S.mode==='skill')return;var r=refreshGroup(g);if(!r)return;tot+=r.n;if(r.why)out.push(GL[g]+': '+r.why+'.')});
-  var N=upNextHold();
-  return (tot?'Line-up refreshed: '+tot+' game'+(tot===1?'':'s')+' rearranged after the first '+N+' (Up Next unchanged). Players with fewer matches were moved up, and anyone close to a '+(MAXWAIT/60000)+'-minute wait goes first.':'Line-up is already balanced. Up Next was not changed.')+(out.length?' '+out.join(' '):'')}
+  var out=[],tot=0,placed=[];
+  ['b','o'].forEach(function(g){if(g==='b'&&S.mode==='skill')return;var r=refreshGroup(g);if(!r)return;tot+=r.n;(r.placed||[]).forEach(function(n){placed.push(n)});if(r.why)out.push(GL[g]+': '+r.why+'.')});
+  return (tot?'Line-up refreshed: '+tot+' game'+(tot===1?'':'s')+' rearranged after Up Next. '+upNextTxt()+(placed.length?' '+placed.join(', ')+(placed.length>1?' were':' was')+' placed in Game 2 to catch up.':'')+' Players with fewer matches come first, and anyone close to a '+(MAXWAIT/60000)+'-minute wait goes ahead of that.':'Line-up is already balanced. Up Next was not changed.')+(out.length?' '+out.join(' '):'')}
 /* v72: newcomers (added or turned ON) are worked into the line-up AFTER the first <courts> games of each group.
    Games 1..courts (the ones about to go on court) are never touched by this, matches you edited by hand are skipped,
    and you can still edit any slot yourself. A newcomer takes the slot of the player who has the most matches lined up. */
-function upNextHold(){return Math.max(1,S.courts||1)}
+function upNextHold(){return 1}
+function upNextTxt(){var N=upNextHold();return N===1?'Game 1 (Up Next) was not changed.':'Games 1 to '+N+' were not changed.'}
 function placeNewcomers(g,names){
   var out=[],W=restW(),N=upNextHold();
   names.forEach(function(n){
@@ -3460,8 +3506,9 @@ function rebalanceAll(){
   try{var o=[],cur={b:actG('b'),o:actG('o')},prev=S.act0,live=!!(lnLen()||S.hadLineup);
     ['b','o'].forEach(function(g){var r=rebalance(g);if(r)o.push(r)});
     var ins=[];
-    if(prev&&live)['b','o'].forEach(function(g){var nw=cur[g].filter(function(n){return (prev[g]||[]).indexOf(n)<0});if(!nw.length)return;
-      var r=placeNewcomers(g,nw);if(r.length)ins.push(r.map(function(x){return x.n}).join(', ')+' '+(r.length>1?'were':'was')+' added to the '+GL[g]+' line-up starting at Game '+r[0].first+'. Games 1 to '+upNextHold()+' were not changed.')});
+    if(prev)['b','o'].forEach(function(g){var nw=cur[g].filter(function(n){return (prev[g]||[]).indexOf(n)<0});if(!nw.length)return;
+      S.newc=uniquePlayerNames((S.newc||[]).concat(nw));if(!live)return;
+      var r=placeNewcomers(g,nw);if(r.length)ins.push(r.map(function(x){return x.n}).join(', ')+' '+(r.length>1?'were':'was')+' added to the '+GL[g]+' line-up starting at Game '+r[0].first+'. '+upNextTxt())});
     S.act0=cur;
     var all=o.concat(ins);
     return all.length?all.join(' ')+' Matches already on a court or in progress were not changed.':''}
@@ -3594,12 +3641,13 @@ function endSession(){
       miWinner=miQ.length?{n:miTopL.map(function(x){return x.n}),d:miQ[0].mid}:null;
   if(S.hist.length||pl.length||sessionAttendees.length){
     var matches=JSON.parse(JSON.stringify(S.hist||[]));
-    S.sessions.unshift({name:S.sess.name,start:S.sess.start,end:endedAt,attendees:sessionAttendees,m:matches,mw:miWinner,p:pl.map(function(x){return {n:x.n,w:x.w,l:x.l,r:x.r,s:x.s,oldR:x.oldR,profileId:x.profileId||null,overallRank:x.overallRank,overallTotal:x.overallTotal,overallTied:x.overallTied}})});
+    S.sessions.unshift({name:S.sess.name,start:S.sess.start,end:endedAt,attendees:sessionAttendees,m:matches,mw:miWinner,wl:(S.wl||[]).slice(),p:pl.map(function(x){return {n:x.n,w:x.w,l:x.l,r:x.r,s:x.s,oldR:x.oldR,profileId:x.profileId||null,overallRank:x.overallRank,overallTotal:x.overallTotal,overallTied:x.overallTied}})});
     S.lastPostRecap={id:'cf'+endedAt,name:S.sess.name,start:S.sess.start,end:endedAt,m:matches,mw:miWinner,p:pl};
     POST_PHONES={};POST_PHONE_LOADING=false;POST_PHONE_LOADED=false;
     queueLoyaltySessionStamps(String(sessionStart),S.sess.name,sessionAttendees,lxAwardCandidates(pl));
+    try{if(S.wl&&S.wl.length)exportWaitTimes(S.sessions[0],true)}catch(e){}
   }
-  S.games=S.games.map(function(){return null});S.hd=[];S.ends=[];S.cs=[];S.sc=[];S.em=[];S.queue=[];S.hist=[];S.lineup=[];S.sched=[];S.hadLineup=false;S.act0=null;
+  S.games=S.games.map(function(){return null});S.hd=[];S.ends=[];S.cs=[];S.sc=[];S.em=[];S.queue=[];S.hist=[];S.lineup=[];S.sched=[];S.hadLineup=false;S.act0=null;S.newc=[];S.wl=[];S.wseq=0;
   Object.keys(S.p).forEach(function(n){S.p[n].w=S.p[n].l=0;S.p[n].o=0;S.p[n].pa=false;delete S.p[n].cap;delete S.p[n].cl;delete S.p[n].lc;delete S.p[n].at;delete S.p[n].act});
   S.sess=null;S.cm=[];S.asig=undefined;S.view='home';S.htab='prev';
 }
@@ -3688,7 +3736,7 @@ function analyticsHTML(){
     '<article class="analytics-metric"><small>Returning Players</small><b>'+a.returningPlayers+'</b><span>First attended before this period</span></article>'+
     '<article class="analytics-metric"><small>Average Attendance / Session</small><b>'+a.average.toFixed(1)+'</b><span>Across '+a.sessionCount+' sessions in this period</span></article>'+
     '<article class="analytics-metric analytics-satisfaction"><small>Player Satisfaction</small><b>'+(scores.length?satisfaction+' / 5':'—')+'</b><span>'+feedbackNote+'</span>'+(scores.length?'<em>Organization '+fbAvg(feedbackRows,'organization')+'/5 · Rotation '+fbAvg(feedbackRows,'rotation')+'/5</em>':'')+'</article>'+
-    '</div><section class="analytics-section"><div class="analytics-section-head"><div><h3>Most Attended Players</h3><p class="lbn">Ranked by sessions attended during this period.</p></div><span class="analytics-count">'+a.players.length+' players</span></div><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sessions Attended</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+
+    '</div><section class="analytics-section"><div class="analytics-section-head"><div><h3>Most Attended Players</h3><p class="lbn">Ranked by sessions attended during this period.</p></div><span class="analytics-count">'+a.players.length+' players</span></div><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sessions Attended</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+waitSectionHTML(a,window.label)+
     '<p class="analytics-note">Attendance is counted from saved session attendee lists, including players who attended but did not play a match. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
 }
 function sess(){
@@ -3705,7 +3753,7 @@ function sess(){
   }else if(S.htab==='prev'){
     out='<h2>Previous Sessions</h2>'+postRecapHTML()+(S.sessions.length?S.sessions.map(function(x,k){
       var sps=pstats(x.m),r=x.p.map(function(p){var q=sps[p.n]||{pf:0,pa:0};return {n:p.n,w:p.w,l:p.l,r:p.r,g:p.w+p.l,pf:q.pf,pd:q.pf-q.pa}}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(r);
-      return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
+      return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="lv" data-a="wtexp" data-i="'+k+'">Export Waiting Times (CSV)</button><button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
   }else{
     var act=S.sess,can=S.roster.length||(act&&allNames().length);
     out='<h2>Create Session</h2>'+(act?'<div class="cs"><b>'+esc(act.name)+'</b> <span class="rec">in progress</span><br><small class="rec">Started '+fd(act.start)+' · '+S.hist.length+' matches played</small><div class="lrow" style="margin:10px 0 0"><button class="lb" data-a="resume">Resume Session</button></div></div>':'')+
@@ -3732,8 +3780,8 @@ function uniquePlayerNames(list){var seen={},out=[];(list||[]).forEach(function(
 function markSessionAttendance(n){if(!S.sess||!n)return;S.sess.attendees=uniquePlayerNames((S.sess.attendees||[]).concat([n]))}
 function attendanceNamesForSession(rec){if(!rec)return [];var raw=Array.isArray(rec.attendees)?rec.attendees:null;if(raw===null){raw=Array.isArray(rec.p)?rec.p.map(function(x){return x&&x.n}).filter(Boolean):[];if(!raw.length&&Array.isArray(rec.m))raw=rec.m.reduce(function(a,m){return a.concat((m.a||[]),(m.b||[]))},[])}return uniquePlayerNames(raw)}
 function attendanceAnalytics(period,rangeFrom,rangeTo){
-  var allRecords=(Array.isArray(S.sessions)?S.sessions:[]).map(function(x){return {name:x.name||'Session',start:x.start,startMs:analyticsTimestamp(x.start),end:x.end,attendees:attendanceNamesForSession(x)}});
-  if(S.sess){var current=uniquePlayerNames((S.sess.attendees||[]).concat(allNames()));allRecords.push({name:S.sess.name||'Current Session',start:S.sess.start,startMs:analyticsTimestamp(S.sess.start),attendees:current,current:true})}
+  var allRecords=(Array.isArray(S.sessions)?S.sessions:[]).map(function(x){return {name:x.name||'Session',start:x.start,startMs:analyticsTimestamp(x.start),end:x.end,attendees:attendanceNamesForSession(x),wl:x.wl||[]}});
+  if(S.sess){var current=uniquePlayerNames((S.sess.attendees||[]).concat(allNames()));allRecords.push({name:S.sess.name||'Current Session',start:S.sess.start,startMs:analyticsTimestamp(S.sess.start),attendees:current,wl:S.wl||[],current:true})}
   var window=(rangeFrom&&rangeTo)?analyticsWindow(period,rangeFrom,rangeTo):analyticsWindow(period),records=window?allRecords.filter(function(rec){return rec.startMs!==null&&rec.startMs>=window.start&&rec.startMs<window.end}):allRecords,firstSeen={},total=0,byName={};
   allRecords.forEach(function(rec){if(rec.startMs===null)return;uniquePlayerNames(rec.attendees).forEach(function(n){var k=playerNameKey(n);if(firstSeen[k]===undefined||rec.startMs<firstSeen[k])firstSeen[k]=rec.startMs})});
   records.forEach(function(rec){var names=uniquePlayerNames(rec.attendees);total+=names.length;names.forEach(function(n){var k=playerNameKey(n);if(!byName[k])byName[k]={name:n,sessions:0};byName[k].sessions++})});
@@ -3890,7 +3938,7 @@ function vRatings(b,mvw){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if
 /* Improvement = total rating gained from rated match results (manual level/rating adjustments are ignored).
    Window "s" = the current session, "a" = overall (everything in the rating history since the last Reset Ratings).
    A player needs a minimum number of rated matches to be ranked, so one lucky game cannot win the title. */
-var MI_MIN={s:1},MI_SESS=1; /* session view: 1 rated match is enough; Overall: at least 1 session */
+var MI_MIN={s:1},MI_SESS=2; /* session view: 1 rated match is enough; Overall: a player must have taken part in at least 2 sessions */
 function miWin(rh,sid){var u=rh.filter(function(x){return !x.adj&&(!sid||x.sid===sid)}),d=u.reduce(function(a,x){return a+x.d},0),w=u.filter(function(x){return x.res==='W'}).length;var ss={};u.forEach(function(x){ss[x.sid||0]=1});return {d:+d.toFixed(6),m:u.length,w:w,sn:Object.keys(ss).length,b:u.length?+u[0].b.toFixed(3):null}}
 function miStats(n){var p=S.p[n];if(!p)return null;var rh=p.rh||[];return {s:S.sess?miWin(rh,S.sess.start):miWin([],0),a:miWin(rh,0)}}
 function miRank(rows,view){
@@ -3932,7 +3980,7 @@ function miSub(vb,view){return '<div class="seg lbseg" role="tablist">'+[['s','T
 function miAllHTML(rows){
   var R=miRank(rows,'a'),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
   var out='<p class="lbn">Total rating gained across all the sessions a player took part in. Only rated match results count (manual level changes are ignored). '+(MI_SESS>1?' A player needs at least '+MI_SESS+' sessions to be ranked.':'')+'</p>'+miCard(rows,'a');
-  if(!R.qual.length)return out+'<p class="empty-q">No rated matches have been played yet. Rankings appear as matches finish.</p>'+(R.few?'<p class="lbn">'+R.few+' player'+(R.few===1?'':'s')+' with only 1 session so far.</p>':'');
+  if(!R.qual.length)return out+(R.few?'<p class="empty-q">No player has played '+MI_SESS+' sessions yet. Rankings appear once players have taken part in '+MI_SESS+' sessions.</p><p class="lbn">'+R.few+' player'+(R.few===1?'':'s')+' with fewer than '+MI_SESS+' sessions so far.</p>':'<p class="empty-q">No rated matches have been played yet. Rankings appear as matches finish.</p>');
   if(R.qual.length>R.lead.length)out+='<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sess.</th><th class="n">W–L</th><th class="n">Start</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody>'+
     R.qual.map(function(o,i){var s=o.s,x=o.x,k=R.rk[i],md=k<=3&&s.d>0.0049;
       if(k===1&&md)return '';
@@ -3956,7 +4004,7 @@ function openEditP(k,i,s){
 function applyEdit(n){var e=ED;if(!e)return;var arr=e.k==='c'?S.games[e.i]:S.sched[e.i];if(!arr||n===arr[e.s])return;var j=arr.indexOf(n);
   if(j>=0){var t=arr[e.s];arr[e.s]=arr[j];arr[j]=t}
   else if(S.queue.indexOf(n)>=0){var old=arr[e.s];arr[e.s]=n;
-    if(e.k==='c'){S.queue.splice(S.queue.indexOf(n),1);S.queue.unshift(old);waitStop(n);var po=S.p[old];if(po&&!po.pa){po.wacc=0;po.wst=nowMs()}}}
+    if(e.k==='c'){var wq=S.cm[e.i]&&S.cm[e.i].ws;if(wq){S.wl=(S.wl||[]).filter(function(r){return !(r[1]===wq&&r[3]===old)});S.wl.push([nowMs(),wq,e.i+1,n,Math.round(waitActive(n)/1000)])}S.queue.splice(S.queue.indexOf(n),1);S.queue.unshift(old);waitStop(n);var po=S.p[old];if(po&&!po.pa){po.wacc=0;po.wst=nowMs()}}}
   ED=null}
 document.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('li.ed,#ratings tr[data-a]')){e.preventDefault();e.target.click()}});
 /* Ranking uses match results only. Unbeaten players (no losses, at least UNB_MIN wins) rank first, then most wins, then fewest losses. */
@@ -4325,9 +4373,7 @@ function seg(label,items){return '<div class="grp"><span>'+label+'</span><div cl
 /* Auto-queue only fills a court by itself when exactly ONE lineup has an eligible match. If both do, the court waits for the organizer's choice. */
 function autofill(){if(!S.auto||!S.sess)return;S.games.forEach(function(g,i){if(!g&&!S.em[i]){var gs=eligGroups(i);if(!gs.length){quickFill(i);gs=eligGroups(i)}if(gs.length===1)assignCourt(i,gs[0],false)}})}
 function cardBody(pvs,pk,i){
-  var line=function(g){var n=pvs[g].pl,h=n.length/2;return '<p class="apv"><b>'+GL[g]+':</b> '+n.slice(0,h).map(esc).join(' &amp; ')+' vs '+n.slice(h).map(esc).join(' &amp; ')+' '+vbtn('n',i,' data-g="'+g+'" data-c="'+i+'"','Announce the up next '+GL[g]+' match')+'</p>'};
-  if(pk.length===1)return '<p class="nu">Up-Next · '+GL[pk[0]]+' '+vbtn('n',i,' data-g="'+pk[0]+'" data-c="'+i+'"','Announce the up next match')+'</p>'+mu(pvs[pk[0]].pl,{d:1,e:(pvs[pk[0]].m&&S.lineup.indexOf(pvs[pk[0]].m)>=0)?{k:'u',i:S.lineup.indexOf(pvs[pk[0]].m)}:null});
-  if(pk.length===2)return '<p class="nu">Both lineups have a match ready. Tap Use Court to choose which one.</p>'+pk.map(line).join('');
+  if(pk.length>=1)return '<p class="nu">Court is empty</p><p class="lbn">'+(pk.length===2?'Both line-ups have a match ready. ':'The next match is ready. ')+'Tap <b>Use Court</b> to bring it in, or <b>Pick Players</b> to choose the players.</p>';
   return '<p>'+((lnLen()||S.hadLineup)?'No eligible matches are currently available.'+esc(noMatchWhy()):esc(short(S.ct[i]||'any')))+'</p>'}
 function openStats(n){
   var p=S.p[n];if(!p)return;var C=scount(),c=sc0(C,n),ma={},op={};
@@ -4389,7 +4435,7 @@ function render(){
       html+='<section class="court" data-court="'+i+'">'+hh+'</div><div class="surf empty">'+cardBody(pvs,pk,i)+'</div><div class="row"><button class="btn" data-a="dlg" data-i="'+i+'">Pick Players</button><button class="btn go" data-a="start" data-i="'+i+'">Use Court</button></div><div class="cf"><button class="link" data-a="emp" data-i="'+i+'">Make Court Empty</button></div></section>';
     }
   });
-  $('#courts').innerHTML=html;$('#courts').classList.toggle('four',S.courts===4);$('#upnext').innerHTML=upNextHTML();
+  $('#courts').innerHTML=html;$('#courts').classList.toggle('four',S.courts===4);$('#courts').classList.toggle('three',S.courts===3);$('#upnext').innerHTML=upNextHTML();
   $('#courtwrap').classList.toggle('fs',FS);document.body.classList.toggle('fsmode',FS);if(FS)$('#nextbar').innerHTML=nextBar();
   $('#sched').innerHTML=S.sched.length?'<h3>Scheduled ('+S.sched.length+'/10)</h3><ul>'+S.sched.map(function(m,i){var w=m.some(function(n){return S.queue.indexOf(n)<0});return '<li><div>'+mu(m,{d:1,e:{k:'s',i:i}})+(w?'<small class="rec">A player is on court right now.</small>':'')+'</div><button class="x" data-a="unsched" data-i="'+i+'" aria-label="Cancel scheduled match">×</button></li>'}).join('')+'</ul>':'';
   board();ratingsTab();lineup();hist();stats();sess();scale();tabs();if(S.tab==='directory'||S.htab==='profiles')profileHub();if(S.htab==='loyalty')loyaltyHub();tick();
@@ -4419,7 +4465,7 @@ document.addEventListener('click',function(e){
   var a=b.dataset.a,i=+b.dataset.i,v=b.dataset.v;if(a==='feedback-delete-cancel'){FB_DELETE_ARMED='';if(S.htab==='feedback')sess();return}if(a==='feedback-delete'){var fid=b.dataset.id||'';if(!fid)return;if(FB_DELETE_ARMED!==fid){FB_DELETE_ARMED=fid;if(S.htab==='feedback')sess();return}deleteFeedbackSubmission(fid);return}if(a==='sess-settings'){var sd=document.getElementById('sesscfg');if(sd&&!sd.open)sd.showModal();return}if(a==='sess-settings-close'){var sd2=document.getElementById('sesscfg');if(sd2&&sd2.open)sd2.close();return}if(a!=='rreset')rresetArmed=false;msg('');LM='';CMSG='';var was=armed;armed=false;var wd=delIdx;delIdx=-1;
   if(a==='reset'){if(was){Object.keys(S.p).forEach(function(n){var ob=S.p[n].r;S.p[n].w=S.p[n].l=0;S.p[n].o=0;delete S.p[n].lc;S.p[n].r=BASE[S.p[n].s];if(Math.abs(ob-S.p[n].r)>1e-9)logRate(n,ob,S.p[n].r,{adj:'Records reset'})});S.hist=[]}else armed=true}
   else if(a==='rreset'){if(rresetArmed){Object.keys(S.p).forEach(function(n){var p=S.p[n],lev=p.s||levelOf(p.r||BASE[3]);p.s=lev;p.r=BASE[lev]||BASE[3];p.rh=[];p.w=0;p.l=0;p.o=0;delete p.lc});S.hist=[];S.sessions=[];S.rstAt=Date.now();S.rsel='';rresetArmed=false;msg('Fresh start complete: ratings, rating history, previous sessions, match history, wins and losses have been cleared. Player list and skill levels were kept.')}else rresetArmed=true}
-  else if(a==='bulkline'){var cf=$('#lineup-csv');if(cf)cf.click()}else if(a==='dupreport'){exportDUPRReport()}else if(a==='exportplayers'){exportSessionPlayers()}else if(a==='courts')setCourts(S.courts+(+v));
+  else if(a==='rcpaste'){rcOpen()}else if(a==='bulkline'){var cf=$('#lineup-csv');if(cf)cf.click()}else if(a==='dupreport'){exportDUPRReport()}else if(a==='wtexpan'){exportWaitTimes(WT_LAST.recs,false,WT_LAST.label)}else if(a==='wtexpcur'){exportWaitTimes({wl:S.wl,name:S.sess&&S.sess.name,start:S.sess&&S.sess.start})}else if(a==='wtexp'){exportWaitTimes(S.sessions[i])}else if(a==='exportplayers'){exportSessionPlayers()}else if(a==='courts')setCourts(S.courts+(+v));
   else if(a==='fmt'){if(busy()){msg('Finish or clear the current and lined-up games before changing the format.');return}S.size=+v}
   else if(a==='mtype'){S.mt=v;S.games.forEach(function(_,i){S.ct[i]=v})}
   else if(a==='sstart'){S.start=v;if(v!=='timer')S.hd.forEach(function(h,k){if(h>0)S.hd[k]=v==='now'?0:-1});if(v==='now')S.hd=S.hd.map(function(){return 0});else if(v==='timer')S.hd.forEach(function(h,k){if(h<0)S.hd[k]=Date.now()+S.delay*1000})}
@@ -4917,6 +4963,106 @@ window.addEventListener('online',function(){LOYALTY_PENDING_PAUSED=false;process
 
 function parseCSV(text){var rows=[],row=[],v='',q=false;for(var i=0;i<text.length;i++){var c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===','){row.push(v.trim());v=''}else if(c==='\n'){row.push(v.trim());rows.push(row);row=[];v=''}else if(c!=='\r')v+=c}if(v.length||row.length){row.push(v.trim());rows.push(row)}return rows.filter(function(r){return r.some(Boolean)})}
 function downloadCSV(name,rows){var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}
+/* v88: Paste a participant list -> match to the Player Pool, review, add to the session (new players are saved to the Pool) */
+var RC={step:'paste',text:'',rows:[],busy:false};
+function rcClean(t){
+  t=String(t||'').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u200D\u20E3]/gu,'');
+  t=t.replace(/^[\s~@#*_•·\-–—]+/,'').replace(/[\s~*_]+$/,'');
+  return t.replace(/\s+/g,' ').trim().slice(0,40)}
+function rcParse(text){
+  var lines=String(text||'').split(/\r?\n/).map(function(l){return l.trim()}),hasPart=lines.some(function(l){return /^participants\b/i.test(l)}),mode='pre',names=[],hosts={},seen={},numbered=false;
+  lines.forEach(function(l){if(!l)return;
+    if(/^participants\b/i.test(l)){mode='part';return}
+    if(hasPart&&mode==='part'&&/^[^\d(]{2,40}\(\d+\)\s*$/.test(l)){mode='after';return}
+    var m=l.match(/^\(?\s*\d+\s*[.)]\s*(.+)$/);if(!m)return;numbered=true;
+    if(hasPart&&mode==='pre'){hosts[playerNameKey(rcClean(m[1]))]=1;return}
+    if(hasPart&&mode!=='part')return;names.push(m[1])});
+  if(!numbered&&!hasPart)names=lines.filter(function(l){return l});
+  var out=[];names.forEach(function(r){var k=playerNameKey(rcClean(r));if(k&&!seen[k]){seen[k]=1;out.push(r)}});
+  return {names:out,hosts:hosts}}
+function rcInit(n){return String(n||'').split(/\s+/).map(function(w){return w.charAt(0)}).join('').toLowerCase()}
+function rcCands(k){
+  var kk=k.replace(/\s+/g,''),w0=k.split(' ')[0],sc=[];
+  (PROFILE_ROWS||[]).forEach(function(p){var best=0;
+    [p.display_name,p.full_name].forEach(function(nm){if(!nm)return;var pk=playerNameKey(nm);if(!pk)return;
+      if(pk===k)best=Math.max(best,5);
+      else if(k.length>=2&&(pk.indexOf(k)===0||k.indexOf(pk)===0))best=Math.max(best,3);
+      else if(kk.length>=2&&rcInit(nm)===kk)best=Math.max(best,3);
+      else if(w0.length>=3&&pk.split(' ')[0]===w0)best=Math.max(best,2);
+      else if(k.split(' ').some(function(t){return t.length>=3&&pk.split(' ').indexOf(t)>=0}))best=Math.max(best,1)});
+    if(best)sc.push({p:p,s:best})});
+  return sc.sort(function(a,b){return b.s-a.s||(a.p.display_name||'').localeCompare(b.p.display_name||'')}).slice(0,3).map(function(x){return x.p})}
+function rcMatch(name){
+  var k=playerNameKey(name),P=PROFILE_ROWS||[],al=(S.rcAlias||{})[k],ap=al&&P.filter(function(x){return x.id===al})[0];
+  if(ap)return {t:'saved match',p:ap};
+  var ex=P.filter(function(x){return playerNameKey(x.display_name)===k});if(ex.length===1)return {t:'same name',p:ex[0]};
+  var fn=P.filter(function(x){return x.full_name&&playerNameKey(x.full_name)===k});if(fn.length===1)return {t:'full name',p:fn[0]};
+  var rec=Object.keys(S.p||{}).filter(function(n){return playerNameKey(n)===k})[0];if(rec)return {t:'existing record',n:rec};
+  return null}
+function rcBuild(text){
+  var ps=rcParse(text),rows=[],inS={};allNames().forEach(function(n){inS[playerNameKey(n)]=1});
+  var linked={};Object.keys(S.p||{}).forEach(function(n){if(S.p[n].profileId&&inS[playerNameKey(n)])linked[S.p[n].profileId]=1});
+  ps.names.forEach(function(raw){var name=rcClean(raw);if(!name)return;var k=playerNameKey(name);if(ps.hosts[k])return;
+    var m=rcMatch(name),r={raw:raw,name:name,key:k};
+    if(inS[k]||(m&&m.p&&(inS[playerNameKey(m.p.display_name)]||linked[m.p.id]))||(m&&m.n&&inS[playerNameKey(m.n)]))r.kind='in';
+    else if(m){r.kind='match';r.m=m}
+    else{r.kind='review';r.c=rcCands(k)}
+    rows.push(r)});
+  return rows}
+function rcHTML(){
+  if(RC.step==='paste')return '<h3>Paste Player List</h3><p class="lbn">Copy your list of participants (the whole share text works) and paste it here. Emoji, “~” and the host line are ignored.</p><textarea id="rc-text" rows="10" placeholder="Participants (12)&#10; 1. ...">'+esc(RC.text)+'</textarea><div class="rc-act"><button type="button" class="sec" data-rc="cancel">Cancel</button><button type="button" class="btn go" data-rc="check">Check list</button></div>';
+  var R=RC.rows,mt=R.filter(function(r){return r.kind==='match'}),rv=R.filter(function(r){return r.kind==='review'}),inn=R.filter(function(r){return r.kind==='in'}),
+    opts=function(r){var sug=r.c||[],ids={};sug.forEach(function(p){ids[p.id]=1});
+      return '<option value="'+(sug.length?'':'new')+'">'+(sug.length?'Choose…':'Create new player')+'</option>'+(sug.length?'<option value="new">Create new player</option>':'')+'<option value="skip">Skip</option>'+
+        (sug.length?'<optgroup label="Suggested">'+sug.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.display_name)+(p.full_name?' · '+esc(p.full_name):'')+'</option>'}).join('')+'</optgroup>':'')+
+        '<optgroup label="All players">'+(PROFILE_ROWS||[]).filter(function(p){return !ids[p.id]}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.display_name)+'</option>'}).join('')+'</optgroup>'};
+  var h='<h3>Review Player List</h3><p class="lbn"><b>'+R.length+'</b> players found · <b>'+mt.length+'</b> matched · <b>'+rv.length+'</b> need a decision · <b>'+inn.length+'</b> already in this session</p>';
+  if(rv.length)h+='<h4>Need a decision</h4>'+rv.map(function(r,i){return '<div class="rc-row'+((r.c||[]).length?'':' isnew')+'" data-i="'+R.indexOf(r)+'"><b>'+esc(r.name)+'</b><select data-rcs>'+opts(r)+'</select><span class="rc-new"><select data-rcg><option value="">Gender</option><option value="M">Man</option><option value="W">Woman</option></select><select data-rcl><option value="">Level</option>'+[1,2,3,4,5,6,7].map(function(l){return '<option value="'+l+'">'+l+' · '+esc(LV[l]||'')+'</option>'}).join('')+'</select></span></div>'}).join('')+'<p class="lbn">“Create new player” saves her to the Player Pool with the gender and level you pick. Matches you choose are remembered for next time.</p>';
+  if(mt.length)h+='<h4>Matched</h4><div class="rc-list">'+mt.map(function(r){var d=r.m.p?r.m.p.display_name:r.m.n;return '<label class="rc-m"><input type="checkbox" data-rcm="'+R.indexOf(r)+'" checked> <b>'+esc(r.name)+'</b>'+(playerNameKey(d)!==r.key?' → '+esc(d):'')+' <small>'+r.m.t+'</small></label>'}).join('')+'</div>';
+  if(inn.length)h+='<p class="lbn">Already in this session: '+inn.map(function(r){return esc(r.name)}).join(', ')+'</p>';
+  return h+'<div class="rc-act"><button type="button" class="sec" data-rc="back">Back</button><button type="button" class="btn go" data-rc="apply">Add to session</button></div>'}
+function rcDraw(){var m=document.getElementById('rc-modal');if(!m)return;m.querySelector('.rc-panel').innerHTML=rcHTML()}
+function rcOpen(){
+  if(!USER){alert('Sign in as the organizer first, so the list can be matched with your Player Pool.');return}
+  RC={step:'paste',text:'',rows:[],busy:false};var m=document.getElementById('rc-modal');
+  if(!m){m=document.createElement('div');m.id='rc-modal';m.className='rc-ov';m.innerHTML='<div class="rc-panel" role="dialog" aria-modal="true"></div>';document.body.appendChild(m);
+    m.addEventListener('click',function(e){var b=e.target.closest('[data-rc]');if(e.target===m){rcClose();return}if(!b)return;var a=b.dataset.rc;
+      if(a==='cancel')rcClose();
+      else if(a==='back'){RC.step='paste';rcDraw()}
+      else if(a==='check'){var t=document.getElementById('rc-text');RC.text=t?t.value:'';RC.rows=rcBuild(RC.text);if(!RC.rows.length){alert('No players were found in that text. Paste your list of participants.');return}RC.step='review';rcDraw()}
+      else if(a==='apply')rcApply()});
+    m.addEventListener('change',function(e){var row=e.target.closest('.rc-row');if(row&&e.target.hasAttribute('data-rcs'))row.classList.toggle('isnew',e.target.value==='new')})}
+  m.style.display='flex';rcDraw();if(!(PROFILE_ROWS&&PROFILE_ROWS.length))loadProfiles()}
+function rcClose(){var m=document.getElementById('rc-modal');if(m)m.style.display='none'}
+function rcApply(){
+  if(RC.busy)return;var m=document.getElementById('rc-modal'),plan=[],bad='',seen={};S.rcAlias=S.rcAlias||{};
+  RC.rows.forEach(function(r,i){
+    if(r.kind==='match'){var cb=m.querySelector('[data-rcm="'+i+'"]');if(cb&&!cb.checked)return;
+      if(r.m.p){if(!seen[r.m.p.id]){seen[r.m.p.id]=1;plan.push({id:r.m.p.id,row:r})}}else plan.push({rec:r.m.n,row:r});return}
+    if(r.kind!=='review')return;
+    var el=m.querySelector('.rc-row[data-i="'+i+'"]'),v=el.querySelector('[data-rcs]').value;
+    if(v==='skip')return;
+    if(!v){bad=bad||'Choose a player (or “Create new player” / “Skip”) for '+r.name+'.';return}
+    if(v==='new'){var g=el.querySelector('[data-rcg]').value,l=+el.querySelector('[data-rcl]').value;if(!g||!l){bad=bad||'Pick a gender and level for the new player '+r.name+'.';return}plan.push({create:true,name:r.name,g:g,l:l,row:r});return}
+    if(!seen[v]){seen[v]=1;plan.push({id:v,row:r,alias:true})}});
+  if(bad){alert(bad);return}
+  if(!plan.length){rcClose();return}
+  RC.busy=true;var added=0,created=0,fails=[],chain=Promise.resolve();
+  plan.forEach(function(it){chain=chain.then(function(){
+    if(it.create){
+      if((PROFILE_ROWS||[]).some(function(x){return playerNameKey(x.display_name)===playerNameKey(it.name)})){fails.push(it.name+' (a player with this name already exists)');return}
+      return tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player',{m:'POST',b:{p_id:null,p_display_name:it.name,p_gender:it.g,p_level:it.l,p_full_name:'',p_whatsapp:'',p_photo:null},tok:t})}).then(function(res){
+        var id=res&&res.id;if(!id)throw new Error('The profile was not saved');
+        PROFILE_ROWS.push({id:id,display_name:it.name,full_name:'',level:it.l,gender:it.g,whatsapp:'',photo:null,created_at:new Date().toISOString()});
+        var b0=allNames().length;addProfileToSession(id);created++;if(allNames().length>b0)added++}).catch(function(e){fails.push(it.name+' ('+(e&&e.message||'could not be saved')+')')})}
+    var before=allNames().length;
+    if(it.id){var pr=PROFILE_ROWS.filter(function(x){return x.id===it.id})[0];if(!pr)return;addProfileToSession(it.id);
+      if(it.alias||playerNameKey(pr.display_name)!==it.row.key)S.rcAlias[it.row.key]=it.id}
+    else if(it.rec){add(it.rec,S.p[it.rec]&&S.p[it.rec].s||3,S.p[it.rec]&&S.p[it.rec].g||'')}
+    if(allNames().length>before)added++})});
+  chain.then(function(){RC.busy=false;save();render();rcClose();loadProfiles();
+    msg('Player list: '+added+' player'+(added===1?'':'s')+' added'+(created?' ('+created+' new saved to the Player Pool)':'')+'.');
+    if(fails.length)alert('These players could not be added:\n'+fails.join('\n'))})}
 function importPlayerCSV(file,mode){if(!file)return;var rd=new FileReader();rd.onload=function(){var rows=parseCSV(rd.result||'');if(rows.length<2){alert('CSV needs a header row and at least one player.');return}var h=rows.shift().map(function(x){return x.toLowerCase().replace(/[ _-]/g,'')}),idx=function(names){for(var i=0;i<names.length;i++){var n=h.indexOf(names[i]);if(n>=0)return n}return -1},ni=idx(['name','displayname','player','playername']),gi=idx(['gender','sex']),li=idx(['level','skilllevel']),fi=idx(['fullname']),wi=idx(['whatsapp','phone']);if(ni<0){alert('CSV must include a Name or Display Name column.');return}var data=rows.map(function(r){return {name:(r[ni]||'').trim(),gender:gi>=0?(r[gi]||'').trim().toUpperCase():'',level:li>=0?parseInt(r[li],10):3,full:fi>=0?(r[fi]||'').trim():'',wa:wi>=0?(r[wi]||'').trim():''}}).filter(function(x){return x.name});if(!data.length){alert('No valid player names found.');return}if(mode==='line'){var added=0,skipped=0;data.forEach(function(x){if(allNames().some(function(n){return n.toLowerCase()===x.name.toLowerCase()})){skipped++;return}var g=x.gender==='M'||x.gender==='MAN'?'M':x.gender==='W'||x.gender==='WOMAN'?'W':'';add(x.name,Math.max(1,Math.min(7,x.level||3)),g);added++});render();msg('Bulk upload complete: '+added+' added, '+skipped+' duplicates skipped.');return}var invalid=data.filter(function(x){return !(['M','MAN','W','WOMAN'].includes(x.gender))||!x.level||x.level<1||x.level>7});if(invalid.length){alert(invalid.length+' row(s) need Gender (M/W) and Level (1–7). Correct the CSV and try again.');return}if(!confirm('Import '+data.length+' player profiles into the Player Directory? Existing profiles will not be overwritten.'))return;var done=0,skip=0,chain=Promise.resolve();data.forEach(function(x){chain=chain.then(function(){if(PROFILE_ROWS.some(function(p){return (p.display_name||'').toLowerCase()===x.name.toLowerCase()})){skip++;return}return tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player',{m:'POST',b:{p_id:null,p_display_name:x.name,p_gender:x.gender==='M'||x.gender==='MAN'?'M':'W',p_level:x.level,p_full_name:x.full,p_whatsapp:x.wa,p_photo:null},tok:t})}).then(function(){done++})})});chain.then(function(){PROFILE_ROWS=[];loadProfiles();alert('Directory import complete: '+done+' added, '+skip+' duplicates skipped.')}).catch(function(e){PROFILE_ROWS=[];loadProfiles();alert('Import stopped after '+done+' profiles. '+e.message)})};rd.readAsText(file)}
 /* ---- CSV export: session Players tab and the Player Pool ---- */
 function csvTxt(v){v=String(v==null?'':v);return (/^[=@]/.test(v)||/^[+\-][^0-9\s.]/.test(v))?"'"+v:v}
@@ -4925,12 +5071,12 @@ function memberLabel(t){return t==='founding'?'Founding Member':t==='monthly'?'C
 function genderLabel(g){g=String(g||'').trim().toUpperCase();return (g==='M'||g==='MAN'||g==='MALE')?'Man':(g==='W'||g==='WOMAN'||g==='FEMALE'||g==='F')?'Woman':''}
 function profileFor(n){var p=S.p[n],k=playerNameKey(n),id=p&&p.profileId;if(typeof PROFILE_ROWS==='undefined'||!Array.isArray(PROFILE_ROWS))return null;return PROFILE_ROWS.find(function(x){return x&&((id&&x.id===id)||playerNameKey(x.display_name)===k||playerNameKey(x.full_name)===k)})||null}
 function exportSessionPlayers(){
-  var names=allNames();
+  lxReconcileTags();var names=allNames();
   if(!names.length){alert('There are no players in this session to export yet.');return}
   var C=scount(),on={};flat(S.games.filter(Boolean)).forEach(function(n){on[n]=1});
   var rows=[['Player','Full Name','Level','Level Name','Rating','Gender','Membership Type','Status','Matches Played','Wins','Losses','Win %','Lined Up','Game Limit','WhatsApp','Birthday']];
   names.slice().sort(function(a,b){return a.localeCompare(b)}).forEach(function(n){
-    var p=S.p[n],q=sc0(C,n),pr=profileFor(n),w=p.w||0,l=p.l||0,lv=Math.round(+p.s)||0;
+    var p=S.p[n],q=sc0(C,n),pr=profileFor(n),w=p.w||0,l=p.l||0,lv=lvN(n);
     rows.push([csvTxt(n),csvTxt(pr&&pr.full_name||''),lv>=1&&lv<=7?lv:'',lv>=1&&lv<=7?(LV[lv]||''):'',(+p.r||0).toFixed(2),genderLabel(p.g),memberLabel(memberTypeOf(n)),p.cl?'Game limit reached':p.pa?'Paused':on[n]?'On court':'Waiting',q.d,w,l,(w+l)>0?Math.round(w/(w+l)*100):'',q.u,capOf(n)||'',csvTxt(pr&&pr.whatsapp||''),pr&&pr.birthday||''])});
   downloadCSV('courtflow-session-players-'+csvStamp()+'.csv',rows);
   msg('Exported '+(rows.length-1)+' player'+(rows.length===2?'':'s')+' to CSV.')}
@@ -4938,15 +5084,56 @@ function exportPlayerPool(){
   var all=Array.isArray(PROFILE_ROWS)?PROFILE_ROWS:[],q=((ph('ph-search')||{}).value||'').trim().toLowerCase(),
   list=all.filter(function(p){return !q||(p.display_name||'').toLowerCase().indexOf(q)>=0||(p.full_name||'').toLowerCase().indexOf(q)>=0});
   if(!list.length){alert(all.length?'No players match the current search, so there is nothing to export.':'The Player Pool has no players to export yet.');return}
-  var att=attendanceAnalytics().byName,T=S.memberTags||{},inSess={},rw=Array.isArray(LOYALTY_MEMBERS)?LOYALTY_MEMBERS:[];
+  lxReconcileTags();var att=attendanceAnalytics().byName,T=S.memberTags||{},inSess={},rw=Array.isArray(LOYALTY_MEMBERS)?LOYALTY_MEMBERS:[];
   if(S.sess)allNames().forEach(function(n){inSess[playerNameKey(n)]=1});
   var rows=[['Player','Full Name','Level','Level Name','Gender','Membership Type','Sessions Attended','WhatsApp','Birthday','Photo Added','Club Rewards','Date Added','In Current Session']];
   list.forEach(function(p){
     var nm=p.display_name||'Player',a=att[playerNameKey(nm)]||att[playerNameKey(p.full_name||'')],lv=Math.round(+p.level)||0,
     inS=!!(inSess[playerNameKey(nm)]||(p.full_name&&inSess[playerNameKey(p.full_name)]));
-    rows.push([csvTxt(nm),csvTxt(p.full_name||''),lv>=1&&lv<=7?lv:'',lv>=1&&lv<=7?(LV[lv]||''):'',genderLabel(p.gender),memberLabel(T[profileTagKey(p)]||''),profileAttendCount(p),csvTxt(p.whatsapp||''),p.birthday||'',p.photo?'Yes':'No',rw.some(function(m){return m.player_profile_id===p.id})?'Enrolled':'',p.created_at?String(p.created_at).slice(0,10):'',inS?'Yes':''])});
+    rows.push([csvTxt(nm),csvTxt(p.full_name||''),lv>=1&&lv<=7?lv:'',lv>=1&&lv<=7?(LV[lv]||''):'',genderLabel(p.gender),memberLabel(memberTypeForProfile(p)),profileAttendCount(p),csvTxt(p.whatsapp||''),p.birthday||'',p.photo?'Yes':'No',rw.some(function(m){return m.player_profile_id===p.id})?'Enrolled':'',p.created_at?String(p.created_at).slice(0,10):'',inS?'Yes':''])});
   downloadCSV('courtflow-player-pool-'+csvStamp()+'.csv',rows);
   msg('Exported '+(rows.length-1)+' player'+(rows.length===2?'':'s')+' to CSV.')}
+/* v83: waiting time of every player for every match of a session (tracked from the moment a match is called to a court) */
+function fmtMS(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2)}
+function exportWaitTimes(input,quiet,label){
+  var recs=(Array.isArray(input)?input:[input]).filter(function(r){return r&&r.wl&&r.wl.length}).sort(function(x,y){return (analyticsTimestamp(x.start)||0)-(analyticsTimestamp(y.start)||0)});
+  if(!recs.length){if(!quiet)alert('No waiting times were recorded here. Tracking starts with matches called to a court after the waiting-time update.');return false}
+  var lim=MAXWAIT/1000,st={},rows=[['Session','Date','Match #','Court','Called To Court At','Player','Player Match #','Waited (min:sec)','Waited (minutes)','Over '+(lim/60)+' min?']];
+  recs.forEach(function(rec){
+    var ses=rec.name||'Session',d0=new Date(analyticsTimestamp(rec.start)||Date.now()),cnt={},
+      wl=rec.wl.slice().sort(function(x,y){return x[0]-y[0]||x[1]-y[1]||String(x[3]).localeCompare(String(y[3]))});
+    wl.forEach(function(r){var n=r[3];cnt[n]=(cnt[n]||0)+1;var q=st[n]||(st[n]={m:0,sum:0,max:0,over:0});q.m++;q.sum+=r[4];q.max=Math.max(q.max,r[4]);if(r[4]>=lim)q.over++;
+      rows.push([csvTxt(ses),d0.toLocaleDateString(),r[1],r[2],new Date(r[0]).toLocaleTimeString(),csvTxt(n),cnt[n],fmtMS(r[4]),(r[4]/60).toFixed(1),r[4]>=lim?'Yes':'No'])})});
+  rows.push([],['PLAYER SUMMARY'],['Player','Matches','Average Wait (min:sec)','Longest Wait (min:sec)','Total Wait (min:sec)','Times Over '+(lim/60)+' min']);
+  var all=0,tot=0,mx=0;
+  Object.keys(st).sort(function(x,y){return st[y].max-st[x].max||x.localeCompare(y)}).forEach(function(n){var q=st[n];all+=q.m;tot+=q.sum;mx=Math.max(mx,q.max);rows.push([csvTxt(n),q.m,fmtMS(q.sum/q.m),fmtMS(q.max),fmtMS(q.sum),q.over])});
+  rows.push(['All players',all,fmtMS(tot/all),fmtMS(mx),fmtMS(tot),'']);
+  var slugOf=function(x){return String(x).replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()},d1=new Date(analyticsTimestamp(recs[0].start)||Date.now()),
+    ds=d1.getFullYear()+'-'+('0'+(d1.getMonth()+1)).slice(-2)+'-'+('0'+d1.getDate()).slice(-2);
+  downloadCSV('courtflow-waiting-times-'+(recs.length>1?(slugOf(label||'period')||'period'):(slugOf(recs[0].name||'session')||'session')+'-'+ds)+'.csv',rows);return true}
+/* v84: Club Analytics > Waiting Times summary (uses the sessions inside the selected period) */
+var WT_LAST={recs:[],label:''};
+function waitSectionHTML(a,label){
+  var lim=MAXWAIT/1000,recs=(a.records||[]).filter(function(r){return r.wl&&r.wl.length}),st={},ss=[],T={n:0,sum:0,max:0,maxN:'',over:0,m:0};
+  WT_LAST={recs:recs,label:label||''};
+  recs.forEach(function(r){var q={name:r.name||'Session',start:r.start,n:0,sum:0,max:0,maxN:'',over:0,m:{}};
+    r.wl.forEach(function(e){var n=e[3],w=e[4],o=st[n]||(st[n]={name:n,k:0,sum:0,max:0,over:0});o.k++;o.sum+=w;o.max=Math.max(o.max,w);if(w>=lim)o.over++;
+      q.n++;q.sum+=w;if(w>q.max){q.max=w;q.maxN=n}if(w>=lim)q.over++;q.m[r.start+'|'+e[1]]=1;
+      T.n++;T.sum+=w;if(w>T.max){T.max=w;T.maxN=n}if(w>=lim)T.over++});
+    q.matches=Object.keys(q.m).length;T.m+=q.matches;ss.push(q)});
+  var tracked=recs.length,total=(a.records||[]).length,head='<section class="analytics-section"><div class="analytics-section-head"><div><h3>Waiting Times</h3><p class="lbn">How long players waited before being called to a court. Time paused or OFF is not counted.</p></div>'+
+    (tracked?'<button type="button" class="lv" data-a="wtexpan">Export Waiting Times (CSV)</button>':'')+'</div>';
+  if(!tracked)return head+'<p class="empty-q">No waiting times were recorded in this period'+(total?' ('+total+' session'+(total===1?'':'s')+' ended before tracking began)':'')+'. They are tracked for matches called to a court after the waiting-time update.</p></section>';
+  var d=new Date(),pl=Object.keys(st).map(function(k){return st[k]}).sort(function(x,y){return y.sum/y.k-x.sum/x.k||y.max-x.max||x.name.localeCompare(y.name)}).slice(0,10);
+  return head+'<div class="analytics-grid">'+
+    '<article class="analytics-metric"><small>Average Wait</small><b>'+fmtMS(T.sum/T.n)+'</b><span>Across '+T.n+' player waits in '+T.m+' matches</span></article>'+
+    '<article class="analytics-metric"><small>Longest Wait</small><b>'+fmtMS(T.max)+'</b><span>'+esc(T.maxN)+'</span></article>'+
+    '<article class="analytics-metric"><small>Waits Over '+(lim/60)+' Minutes</small><b>'+T.over+'</b><span>'+(T.n?Math.round(T.over*100/T.n):0)+'% of all waits</span></article>'+
+    '<article class="analytics-metric"><small>Sessions Tracked</small><b>'+tracked+'</b><span>'+(tracked<total?(total-tracked)+' earlier session'+(total-tracked===1?'':'s')+' had no tracking':'All sessions in this period')+'</span></article></div>'+
+    '<h4 class="analytics-sub">Longest average waits</h4><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Matches</th><th class="n">Avg Wait</th><th class="n">Longest</th><th class="n">Over '+(lim/60)+' min</th></tr></thead><tbody>'+
+    pl.map(function(o,i){return '<tr><td>'+(i+1)+'</td><td><b>'+esc(o.name)+'</b></td><td class="n">'+o.k+'</td><td class="n"><b>'+fmtMS(o.sum/o.k)+'</b></td><td class="n">'+fmtMS(o.max)+'</td><td class="n">'+o.over+'</td></tr>'}).join('')+'</tbody></table></div>'+
+    '<h4 class="analytics-sub">By session</h4><div class="tbw analytics-table"><table><thead><tr><th>Session</th><th class="n">Matches</th><th class="n">Avg Wait</th><th class="n">Longest</th><th class="n">Over '+(lim/60)+' min</th></tr></thead><tbody>'+
+    ss.map(function(q){var dt=analyticsTimestamp(q.start);return '<tr><td><b>'+esc(q.name)+'</b>'+(dt?'<br><small>'+new Date(dt).toLocaleDateString()+'</small>':'')+'</td><td class="n">'+q.matches+'</td><td class="n"><b>'+fmtMS(q.sum/q.n)+'</b></td><td class="n">'+fmtMS(q.max)+'<br><small>'+esc(q.maxN)+'</small></td><td class="n">'+q.over+'</td></tr>'}).join('')+'</tbody></table></div></section>'}
 function exportDUPRReport(){if(!S.hist.length){alert('There are no completed scored matches to export yet.');return}var rows=[['Match Date','Session','Match Type','Format','Court','Team A Player 1','Team A Player 2','Team B Player 1','Team B Player 2','Team A Score','Team B Score','Winner','Player A1 DUPR ID','Player A2 DUPR ID','Player B1 DUPR ID','Player B2 DUPR ID']];S.hist.slice().reverse().forEach(function(m){var a=(m.a||[]).slice(),b=(m.b||[]).slice(),d=new Date(m.ts||Date.now());rows.push([d.toISOString(),S.sess&&S.sess.name||'',m.t||'Open',S.size===4?'Doubles':'Singles',m.c||'',a[0]||'',a[1]||'',b[0]||'',b[1]||'',m.s&&m.s[0]||'',m.s&&m.s[1]||'',m.w||'', '', '', '', ''])});downloadCSV('courtflow-dupr-match-report.csv',rows)}
 function profileHub(){
   var el=(S.view==='session'?$('#profilehub'):$('#homeprofilehub'))||$('#profilehub');if(!el)return;PROFILE_HUB_EL=el;if(el.dataset.ready==='1'){loadProfiles();return}el.dataset.ready='1';
@@ -4964,6 +5151,7 @@ if(pg){if(sp.pg===undefined)sp.pg=pg;else if(sp.pg!==pg){sp.pg=pg;if(sp.g!==pg){
 if((profile.photo||'')!==(sp.photo||'')){sp.photo=profile.photo||'';syncd.push(n+' photo')}});if(renamed.length){save();render();msg('Display name changed, records moved: '+renamed.slice(0,3).join(', ')+(renamed.length>3?' +'+(renamed.length-3)+' more':'')+'.')}if(syncd.length){save();render();msg('Updated from Player Pool: '+syncd.slice(0,4).join(', ')+(syncd.length>4?' +'+(syncd.length-4)+' more':'')+'.')}if(restored.length||photosRestored.length)save();var restoredNotes=[];if(restored.length)restoredNotes.push('gender for '+restored.length+' existing '+(restored.length===1?'player':'players'));if(photosRestored.length)restoredNotes.push('profile photos for '+photosRestored.length+' existing '+(photosRestored.length===1?'player':'players'));if(restoredNotes.length)msg('Restored '+restoredNotes.join(' and ')+'.');drawProfiles()}).catch(function(e){var x=ph('ph-list');if(x)x.innerHTML='<p class="rec">Could not load profiles: '+esc(e.message)+'</p>'})}
 function memberTypeClass(tag){return tag==='founding'?'member-type-founding':tag==='monthly'?'member-type-monthly':tag==='pay-per-play'?'member-type-pay-per-play':'member-type-none'}
 function drawProfiles(){
+  lxReconcileTags();
   var el=ph('ph-list');if(!el)return;
   var q=(ph('ph-search')||{}).value||'';q=q.trim().toLowerCase();
   var filtered=PROFILE_ROWS.filter(function(p){return !q||(p.display_name||'').toLowerCase().indexOf(q)>=0||(p.full_name||'').toLowerCase().indexOf(q)>=0}),
@@ -5320,24 +5508,23 @@ function liveInit(){
   var L=$('#live'),D=null,upd=0,tab='courts',lb='all',mv='s',err='';L.hidden=false;
   if(!cfgOk()){L.innerHTML='<div class="vgone"><h2>Live View Isn’t Available</h2><p class="lbn">This copy of CourtFlow isn’t connected to its online service yet.</p></div>';return}
   L.innerHTML='<div class="vhead"><div><b id="vname">Live Session</b><small id="vupd">Loading…</small></div><span class="vlive"><i></i>Live</span></div><div id="vmsg" role="status"></div><nav id="tabs" role="tablist" aria-label="Live view sections"></nav><section id="p-courts"><section id="courts"></section></section><section id="p-lineup" hidden><section id="lineup" class="lu"></section></section><section id="p-board" hidden><section id="board"></section></section><section id="p-hist" hidden><section id="hist"></section></section><section id="p-ratings" hidden><section id="ratings"></section></section>';
-  var TB=[['courts','Courts'],['lineup','Line-Up'],['board','Leaderboard'],['ratings','Ratings'],['hist','History']];
+  var TB=[['courts','Courts'],['lineup','Up Next'],['board','Leaderboard'],['ratings','Ratings'],['hist','History']];
   function tabsH(){$('#tabs').innerHTML=TB.map(function(t){return '<button role="tab" data-lv="'+t[0]+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</button>'}).join('');TB.forEach(function(t){document.getElementById('p-'+t[0]).hidden=tab!==t[0]})}
   function vcourt(c){
     var tl=TL[c.t||'any']+(D.size===4?' Doubles':' Singles')+(c.gr?' · '+GL[c.gr]:''),body,head='';
     if(c.st==='playing'){body='<p class="nu">In Progress</p>'+vmu(c);if(c.end)head='<span class="vtm" data-end="'+c.end+'"></span>'}
     else if(c.st==='held')body='<p class="nu">Ready to Start</p>'+vmu(c);
     else if(c.st==='empty')body='<p>Court Is Empty</p>';
-    else body=c.a?'<p class="nu">Up-Next</p>'+vmu(c):'<p>'+esc(c.need||'')+'</p>';
+    else body='<p>'+(c.a?'Court Is Empty':esc(c.need||'Court Is Empty'))+'</p>';
     return '<section class="court'+(c.st==='empty'?' emp':'')+(c.mq?' mq':'')+'"><div class="ch"><b>Court '+c.c+'</b><span class="vty">'+tl+'</span>'+(c.mq?mqBadge(1):'')+head+'</div><div class="surf'+(c.a&&c.st!=='empty'?'':' empty')+'">'+body+'</div></section>';
   }
   function draw(){
     var d=D,sfx=d.size===4?' Doubles':' Singles',sc=d.sched||[],lu=d.lineup||[];
     $('#vname').textContent=d.name||'Live Session';document.title=(d.name||'Live Session')+' · CourtFlow';$('#vmsg').textContent=err;
-    $('#courts').innerHTML=d.courts.length?d.courts.map(vcourt).join(''):'<p class="empty-q">No courts yet.</p>';
-    var h='<h2>Match Line-Up</h2>';
-    if(sc.length)h+='<h3 class="vh3">Scheduled</h3><ol>'+sc.map(function(m,i){return '<li class="'+(i===0?'nx':'')+'"><div class="gh"><span class="gn">Match '+(i+1)+'</span>'+(i===0?'<span class="bd nx">Up-Next</span>':'')+'</div>'+vmu(m)+'</li>'}).join('')+'</ol>';
-    var nxg={};lu.forEach(function(m,i){if(m.a&&nxg[m.g||'']===undefined)nxg[m.g||'']=i});if(lu.length)h+=(sc.length?'<h3 class="vh3">Line-Up</h3>':'')+'<ol>'+lu.map(function(m,i){return '<li class="'+(nxg[m.g||'']===i&&!sc.length?'nx':'')+(m.mq?' mq':'')+'"><div class="gh"><span class="gn">Game '+(i+1)+'</span><span class="bd">'+TL[m.t]+sfx+'</span>'+(m.mq?mqBadge(1):'')+(m.g?'<span class="bd">'+GL[m.g]+'</span>':'')+(nxg[m.g||'']===i&&!sc.length?'<span class="bd nx">Up-Next</span>':'')+'</div>'+(m.a?vmu(m):'<p class="need">'+esc(m.need||'')+'</p>')+'</li>'}).join('')+'</ol>';
-    if(!sc.length&&!lu.length)h+='<p class="empty-q">No matches lined up yet.</p>';
+    $('#courts').innerHTML=d.courts.length?d.courts.map(vcourt).join(''):'<p class="empty-q">No courts yet.</p>';$('#courts').classList.toggle('three',d.courts.length===3);$('#courts').classList.toggle('four',d.courts.length===4);
+    var h='<h2>Up Next</h2>',ups=[],seenG={};
+    if(sc.length)ups.push(sc[0]);else lu.forEach(function(m){if(m.a&&!seenG[m.g||'']){seenG[m.g||'']=1;ups.push(m)}});
+    h+=ups.length?'<ol>'+ups.map(function(m){return '<li class="nx"><div class="gh"><span class="gn">Up-Next</span>'+(m.g?'<span class="bd">'+GL[m.g]+'</span>':'')+'</div>'+vmu(m)+'</li>'}).join('')+'</ol>':'<p class="empty-q">No match is up next yet.</p>';
     $('#lineup').innerHTML=h;
     var all=(d.board||[]).slice().sort(rankCmp),hasX=all.some(function(p){return p.x!==undefined}),mode=hasX?lb:'all',
       pick=function(v,p){return v==='all'?true:v==='beg'?p.r<BEGMAX:p.x===(v==='men'?'M':'W')},rows=all.filter(function(p){return pick(mode,p)}),rk=ranksFor(rows),LT={all:'Overall',men:'Men’s',women:'Women’s',beg:'Beginner'};
