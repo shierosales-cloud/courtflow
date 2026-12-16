@@ -3648,7 +3648,7 @@ function endSession(){
   if(S.sess.share)liveStop(S.sess.share);
   var endedAt=Date.now(),sessionStart=S.sess.start;
   S.roster=allNames();
-  var sessionAttendees=uniquePlayerNames((S.sess.attendees||[]).concat(allNames()));
+  var sessionAttendees=currentAttendees();
   /* Capture the Overall leaderboard exactly as it appears at session end, before session win/loss counters are reset. */
   var overallStanding=overallLeaderboardSnapshot();
   var pl=Object.keys(S.p).filter(function(n){return S.p[n].w+S.p[n].l>0}).map(function(n){var p=S.p[n],rh=(p.rh||[]).filter(function(x){return x.sid===sessionStart}),oldR=rh.length?rh[0].b:p.r,st=overallStanding[n]||{};return {n:n,w:p.w,l:p.l,r:p.r,s:p.s||levelOf(p.r),oldR:oldR,profileId:p.profileId||null,overallRank:st.rank||null,overallTotal:st.total||null,overallTied:!!st.tied,mid:miWin(p.rh||[],sessionStart).d,mim:miWin(p.rh||[],sessionStart).m,miw:miWin(p.rh||[],sessionStart).w}});
@@ -3672,7 +3672,7 @@ function startSession(){
   var name=(S.nsn||'').trim()||'Session '+(S.sessions.length+(S.sess?2:1));
   if(S.sess)endSession();
   S.queue=S.carry!==false?S.roster.filter(function(n){return S.p[n]}):[];
-  S.sess={name:name,start:Date.now(),attendees:[]};S.cm=[];S.asig=undefined;S.queue.forEach(function(n){stamp(n,true);markSessionAttendance(n)});S.nsn='';S.view='session';S.tab='play';S.htab='create';
+  S.sess={name:name,start:Date.now(),attendees:[]};S.cm=[];S.asig=undefined;S.queue.forEach(function(n){stamp(n,true)});S.nsn='';S.view='session';S.tab='play';S.htab='create';
 }
 var opened={},delIdx=-1;
 document.addEventListener('toggle',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k)opened[k]=e.target.open},true);
@@ -3754,7 +3754,7 @@ function analyticsHTML(){
     '<article class="analytics-metric"><small>Average Attendance / Session</small><b>'+a.average.toFixed(1)+'</b><span>Across '+a.sessionCount+' sessions in this period</span></article>'+
     '<article class="analytics-metric analytics-satisfaction"><small>Player Satisfaction</small><b>'+(scores.length?satisfaction+' / 5':'—')+'</b><span>'+feedbackNote+'</span>'+(scores.length?'<em>Organization '+fbAvg(feedbackRows,'organization')+'/5 · Rotation '+fbAvg(feedbackRows,'rotation')+'/5</em>':'')+'</article>'+
     '</div><section class="analytics-section"><div class="analytics-section-head"><div><h3>Most Attended Players</h3><p class="lbn">Ranked by sessions attended during this period.</p></div><span class="analytics-count">'+a.players.length+' players</span></div><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sessions Attended</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+waitSectionHTML(a,window.label)+
-    '<p class="analytics-note">Attendance is counted from saved session attendee lists, including players who attended but did not play a match. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
+    '<p class="analytics-note">Attendance counts only players who completed at least one match in a session. Players who were added, activated or waiting but never finished a match are not counted. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
 }
 function sess(){
   var out;
@@ -3798,17 +3798,22 @@ function add(str,lv,g,own){
   str.split(',').forEach(function(n){n=n.trim();if(!n)return;
     if(sessionNameTaken(n))dupS.push(n);
     else if(!own&&poolNameTaken(n))dupP.push(n);
-    else{S.queue.push(n);reg(n,lv,g);catchUp(n);stamp(n,true);S.p[n].pa=true;S.p[n].wacc=0;S.p[n].wst=0;S.p[n].acts=[];markSessionAttendance(n)}});
+    else{S.queue.push(n);reg(n,lv,g);catchUp(n);stamp(n,true);S.p[n].pa=true;S.p[n].wacc=0;S.p[n].wst=0;S.p[n].acts=[]}});
   msg(dupNamesMsg(dupP,dupS));
   return dupP.concat(dupS);
 }
 function playerNameKey(n){return String(n==null?'':n).trim().toLocaleLowerCase().replace(/\s+/g,' ')}
 function uniquePlayerNames(list){var seen={},out=[];(list||[]).forEach(function(x){var n=typeof x==='string'?x:(x&&(x.n||x.name||x.display_name))||'';n=String(n).trim();var k=playerNameKey(n);if(n&&k&&!seen[k]){seen[k]=1;out.push(n)}});return out}
-function markSessionAttendance(n){if(!S.sess||!n)return;S.sess.attendees=uniquePlayerNames((S.sess.attendees||[]).concat([n]))}
+/* v97: a player counts as having attended a session only if they completed at least one match in it (winner or loser recorded).
+   Being added, activated, paused, waiting or removed without finishing a match does not count. */
+function markSessionAttendance(n){}
+function currentAttendees(){if(!S.sess)return [];
+  var out=[];(S.hist||[]).forEach(function(m){out=out.concat(m.a||[],m.b||[])});
+  return uniquePlayerNames(out)}
 function attendanceNamesForSession(rec){if(!rec)return [];var raw=Array.isArray(rec.attendees)?rec.attendees:null;if(raw===null){raw=Array.isArray(rec.p)?rec.p.map(function(x){return x&&x.n}).filter(Boolean):[];if(!raw.length&&Array.isArray(rec.m))raw=rec.m.reduce(function(a,m){return a.concat((m.a||[]),(m.b||[]))},[])}return uniquePlayerNames(raw)}
 function attendanceAnalytics(period,rangeFrom,rangeTo){
   var allRecords=(Array.isArray(S.sessions)?S.sessions:[]).map(function(x){return {name:x.name||'Session',start:x.start,startMs:analyticsTimestamp(x.start),end:x.end,attendees:attendanceNamesForSession(x),wl:x.wl||[]}});
-  if(S.sess){var current=uniquePlayerNames((S.sess.attendees||[]).concat(allNames()));allRecords.push({name:S.sess.name||'Current Session',start:S.sess.start,startMs:analyticsTimestamp(S.sess.start),attendees:current,wl:S.wl||[],current:true})}
+  if(S.sess){var current=currentAttendees();allRecords.push({name:S.sess.name||'Current Session',start:S.sess.start,startMs:analyticsTimestamp(S.sess.start),attendees:current,wl:S.wl||[],current:true})}
   var window=(rangeFrom&&rangeTo)?analyticsWindow(period,rangeFrom,rangeTo):analyticsWindow(period),records=window?allRecords.filter(function(rec){return rec.startMs!==null&&rec.startMs>=window.start&&rec.startMs<window.end}):allRecords,firstSeen={},total=0,byName={};
   allRecords.forEach(function(rec){if(rec.startMs===null)return;uniquePlayerNames(rec.attendees).forEach(function(n){var k=playerNameKey(n);if(firstSeen[k]===undefined||rec.startMs<firstSeen[k])firstSeen[k]=rec.startMs})});
   records.forEach(function(rec){var names=uniquePlayerNames(rec.attendees);total+=names.length;names.forEach(function(n){var k=playerNameKey(n);if(!byName[k])byName[k]={name:n,sessions:0};byName[k].sessions++})});
@@ -3821,7 +3826,7 @@ function profileAttendCount(p){
   var n=0,byName=function(list){return list.some(function(x){return keys[playerNameKey(x)]})};
   (Array.isArray(S.sessions)?S.sessions:[]).forEach(function(ss){
     if(byName(attendanceNamesForSession(ss))||(ss.p||[]).some(function(e){return e&&e.profileId&&e.profileId===p.id}))n++});
-  if(S.sess&&byName(uniquePlayerNames(S.sess.attendees||[])))n++;
+  if(S.sess&&byName(currentAttendees()))n++;
   return n}
 function profileTagKey(p){return p&&p.id?'profile:'+String(p.id):'name:'+playerNameKey(p&&(p.display_name||p.full_name)||'')}
 function membershipTypeLabel(v){return v==='founding'?'Founding Member':v==='monthly'?'Club Member':v==='pay-per-play'?'Drop In':'Not assigned'}
