@@ -3756,6 +3756,22 @@ function analyticsHTML(){
     '</div><section class="analytics-section"><div class="analytics-section-head"><div><h3>Most Attended Players</h3><p class="lbn">Ranked by sessions attended during this period.</p></div><span class="analytics-count">'+a.players.length+' players</span></div><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sessions Attended</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+waitSectionHTML(a,window.label)+
     '<p class="analytics-note">Attendance counts only players who completed at least one match in a session. Players who were added, activated or waiting but never finished a match are not counted. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
 }
+function recoveredSessionHTML(x,k){
+  var rr=x.recoveredResults||{},d=new Date(Number(x.start)||0),dateLabel=isNaN(d.getTime())?'Date unavailable':d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),
+      women=Array.isArray(rr.women)?rr.women:[],men=Array.isArray(rr.men)?rr.men:[],ratings=Array.isArray(rr.ratings)?rr.ratings:[],award=rr.award||null,
+      attendees=Array.isArray(x.attendees)?x.attendees.length:(Array.isArray(x.p)?x.p.length:0),
+      table=function(rows){return '<div class="tbw"><table class="lt"><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+rows.map(function(p){return '<tr><td>'+Number(p.rank||0)+'</td><td>'+esc(p.name||'')+'</td><td>'+Number(p.games||0)+'</td><td>'+Number(p.w||0)+'</td><td>'+Number(p.l||0)+'</td></tr>'}).join('')+'</tbody></table></div>'},
+      ratingTable=function(rows){return '<div class="tbw"><table class="lt"><thead><tr><th>#</th><th>Player</th><th>Level</th><th>W–L</th><th>Now</th><th>Prev</th><th>Change</th></tr></thead><tbody>'+rows.filter(function(p){return !award||p.name!==award.name}).map(function(p){var ch=Number(p.change||0),label=ch>0?'+':ch<0?'−':'';return '<tr><td>'+Number(p.rank||0)+'</td><td>'+esc(p.name||'')+'</td><td>'+starsH(Number(p.level||1))+'</td><td>'+Number(p.w||0)+'–'+Number(p.l||0)+'</td><td><b>'+Number(p.current||0).toFixed(2)+'</b></td><td>'+Number(p.previous||0).toFixed(2)+'</td><td>'+label+Math.abs(ch).toFixed(2)+'</td></tr>'}).join('')+'</tbody></table></div>'};
+  return '<details class="recovered-session" data-k="'+esc(String(x.start||''))+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name||'Recovered Session')+'</b> · '+esc(dateLabel)+' <span class="chip nw">Recovered results</span></summary>'+
+    '<div class="sm"><div><b>'+attendees+'</b><span>Players in source records</span></div><div><b>Unavailable</b><span>Individual match records</span></div><div><b>2</b><span>Separate divisions</span></div></div>'+
+    '<p class="lbn">Historical results transcribed from the organizer’s leaderboard and ratings screenshots. This archive preserves the reported standings and ratings; it does not recreate individual matches, scores, partners, opponents or match timestamps.</p>'+
+    (award?'<div class="cs"><b>🏆 Most Improved · This Session</b><p><b>'+esc(award.name||'')+'</b> · '+Number(award.previous||0).toFixed(2)+' → '+Number(award.current||0).toFixed(2)+' ('+(Number(award.change||0)>=0?'+':'−')+Math.abs(Number(award.change||0)).toFixed(2)+')</p><small class="rec">Organizer-confirmed historical award; preserved as shown in the source screenshot.</small></div>':'')+
+    '<h3>Women’s Leaderboard</h3>'+table(women)+
+    '<h3>Men’s Leaderboard</h3>'+table(men)+
+    '<h3>Player Ratings</h3>'+ratingTable(ratings)+
+    '<p class="lbn">Rating changes are preserved as before-and-after snapshots. They are not represented as individual match-level rating events.</p>'+
+    '<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>';
+}
 function sess(){
   var out;
   if(S.htab==='profiles'){
@@ -3769,6 +3785,7 @@ function sess(){
     out=analyticsHTML();
   }else if(S.htab==='prev'){
     out='<h2>Previous Sessions</h2>'+postRecapHTML()+(S.sessions.length?S.sessions.map(function(x,k){
+      if(x&&x.recoveredResults&&x.recoveredResults.version===1)return recoveredSessionHTML(x,k);
       var sps=pstats(x.m),r=x.p.map(function(p){var q=sps[p.n]||{pf:0,pa:0};return {n:p.n,w:p.w,l:p.l,r:p.r,g:p.w+p.l,pf:q.pf,pd:q.pf-q.pa}}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(r);
       return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="lv" data-a="wtexp" data-i="'+k+'">Export Waiting Times (CSV)</button><button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
   }else{
