@@ -1645,6 +1645,7 @@ li.mq{outline:0}
 .cap-r input{width:96px!important;flex:0 0 96px;box-sizing:border-box;text-align:center;padding:8px 6px}
 .cpm{color:var(--muted);font-weight:500}
 .caplim{display:inline-block;align-self:flex-start;margin:3px 0 0;padding:2px 9px;border-radius:99px;font-size:.72rem;font-weight:800;line-height:1.5;color:#d64545;background:color-mix(in srgb,#d64545 14%,transparent);border:1px solid color-mix(in srgb,#d64545 45%,transparent)}
+.ph-rec{margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:12px}.ph-pre{display:block;margin:10px 0 4px}.ph-pre input{width:100%;box-sizing:border-box}.ph-rec legend{padding:0 6px;font-weight:800;font-size:.85rem}.ph-rate{display:block}
 .cap-bulk{margin:4px 0 12px;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;display:grid;gap:8px}
 .cap-bulk-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cap-bulk-r select{flex:1 1 170px;min-width:0;box-sizing:border-box;padding:8px 6px}
@@ -2448,7 +2449,7 @@ normStartRatings(S);
 if(S.tab==='improved')S.tab='ratings';
 /* v54: a player who has not played a rated game yet always sits at the STARTING rating of their level
    (Newbie 1.0, Novice 1.5, Low Intermediate 2.5, High Intermediate 3.5, Advanced 4.5, Expert 5.5, Professional 6.0). */
-function normStartRatings(T){if(!T||!T.p)return T;Object.keys(T.p).forEach(function(n){var q=T.p[n];if(!q||(+q.w||0)+(+q.l||0)+(+q.o||0)>0||(q.rh||[]).some(function(x){return !x.adj}))return;var lev=q.s>=1&&q.s<=7?q.s:levelOf(q.r==null?BASE[3]:q.r);q.s=lev;if(q.r==null||Math.abs(q.r-BASE[lev])>1e-9)q.r=BASE[lev]});return T}
+function normStartRatings(T){if(!T||!T.p)return T;Object.keys(T.p).forEach(function(n){var q=T.p[n];if(!q||(+q.w||0)+(+q.l||0)+(+q.o||0)>0||(q.rh||[]).some(function(x){return !x.adj||x.man}))return;var lev=q.s>=1&&q.s<=7?q.s:levelOf(q.r==null?BASE[3]:q.r);q.s=lev;if(q.r==null||Math.abs(q.r-BASE[lev])>1e-9)q.r=BASE[lev]});return T}
 function reg(n,s,g){if(!S.p[n])S.p[n]={id:(crypto.randomUUID?crypto.randomUUID():('p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))),s:s||3,w:0,l:0,g:g||'',r:BASE[s||3]};else if(!S.p[n].id)S.p[n].id=(crypto.randomUUID?crypto.randomUUID():('p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)))}
 allNames().forEach(function(n){reg(n)});Object.keys(S.p).forEach(function(n){if(S.p[n].r==null)S.p[n].r=BASE[S.p[n].s]||3});
 function plays(n){var p=S.p[n];return p.w+p.l+(p.o||0)}
@@ -2501,17 +2502,25 @@ var CFDB=null;
 function cfDb(){if(CFDB)return Promise.resolve(CFDB);return new Promise(function(resolve){if(!('indexedDB' in window)){resolve(null);return}try{var q=indexedDB.open('courtflow-offline-v1',1);q.onupgradeneeded=function(){var d=q.result;if(!d.objectStoreNames.contains('snapshots'))d.createObjectStore('snapshots',{keyPath:'id'})};q.onsuccess=function(){CFDB=q.result;resolve(CFDB)};q.onerror=function(){resolve(null)}}catch(e){resolve(null)}})}
 function cfDbPut(row){return cfDb().then(function(d){if(!d)return;return new Promise(function(resolve){try{var tx=d.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(row);tx.oncomplete=resolve;tx.onerror=resolve}catch(e){resolve()}})})}
 function cfDbDel(id){return cfDb().then(function(d){if(!d)return;return new Promise(function(resolve){try{var tx=d.transaction('snapshots','readwrite');tx.objectStore('snapshots').delete(id);tx.oncomplete=resolve;tx.onerror=resolve}catch(e){resolve()}})})}
-function queueOfflineSnapshot(snap,ts){var row={id:USER.id,ts:ts,snapshot:snap,queuedAt:Date.now()};try{localStorage.setItem('cf-offline-queue:'+USER.id,JSON.stringify(row));localStorage.setItem('cf-recovery:'+USER.id,JSON.stringify(row))}catch(e){}return cfDbPut(row)}
-function clearOfflineSnapshot(){try{localStorage.removeItem('cf-offline-queue:'+USER.id)}catch(e){}return cfDbDel(USER.id)}
+/* v98: localStorage keeps ONE copy of the data (KEY). The queued snapshot lives in IndexedDB (written at most every 8 s) and localStorage only keeps a tiny "unsynced" flag.
+   This stops the 5 MB localStorage limit from being used up by duplicate copies as history grows. */
+var IDB_T=0,IDB_SNAP=null,IDB_TS=0;
+function queueOfflineSnapshot(snap,ts){
+  try{localStorage.setItem('cf-offline-queue:'+USER.id,JSON.stringify({id:USER.id,ts:ts,queuedAt:Date.now()}))}catch(e){}
+  IDB_SNAP=snap||null;IDB_TS=ts;
+  if(!IDB_T)IDB_T=setTimeout(function(){IDB_T=0;if(!USER)return;var sn=IDB_SNAP||JSON.stringify(S);IDB_SNAP=null;cfDbPut({id:USER.id,ts:IDB_TS,snapshot:sn,queuedAt:Date.now()})},8000);
+  return Promise.resolve()}
+function clearOfflineSnapshot(){clearTimeout(IDB_T);IDB_T=0;IDB_SNAP=null;try{localStorage.removeItem('cf-offline-queue:'+USER.id)}catch(e){}return cfDbDel(USER.id)}
 function queuedOffline(){try{return !!(USER&&localStorage.getItem('cf-offline-queue:'+USER.id))}catch(e){return false}}
-function recoveryExport(){if(!USER)return;var raw='';try{raw=localStorage.getItem('cf-recovery:'+USER.id)||localStorage.getItem(KEY)||''}catch(e){}if(!raw){alert('No local recovery snapshot is available.');return}var blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='courtflow-recovery-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)}
+function recoveryExport(){if(!USER)return;var raw='';try{raw=localStorage.getItem(KEY)||''}catch(e){}if(!raw){alert('No local recovery snapshot is available.');return}var blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='courtflow-recovery-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)}
 function sig(){return JSON.stringify(S,function(k,v){return this===S&&(k==='ts'||k==='view'||k==='htab'||k==='tab'||k==='edit'||k==='nsn'||k==='carry')?undefined:v})}
 /* ===== v49: multi-device safe sync. Saves never blindly overwrite the cloud copy: every write is checked against the version this device last saw, and if another device saved in between, the two copies are MERGED (previous sessions combined, newest player ratings kept) before saving. ===== */
 var CLOUD_AT;
+try{if(USER&&localStorage.getItem(KEY)){localStorage.removeItem('cf-recovery:'+USER.id);localStorage.removeItem('cf-before-merge:'+USER.id)}}catch(e){}
 function cfCopy(x){return JSON.parse(JSON.stringify(x))}
 function cfUnion(a,b){var o=[],m={};(a||[]).concat(b||[]).forEach(function(x){var k=typeof x==='object'?JSON.stringify(x):String(x);if(!m[k]){m[k]=1;o.push(x)}});return o}
 function sessKey(x){return String((x&&x.start)||0)+'|'+String((x&&x.end)||0)}
-function pStamp(p,rst){var t=0;((p&&p.rh)||[]).forEach(function(x){if(x&&x.t>t&&x.t>(rst||0))t=x.t});return t}
+function pStamp(p,rst){var t=0;((p&&p.rh)||[]).forEach(function(x){if(x&&x.t>t&&x.t>(rst||0))t=x.t});if(p&&p.mt>t&&p.mt>(rst||0))t=p.mt;return t}
 function mergeStates(L,R){
   if(L&&!L.v51)L=v51Convert(cfCopy(L));if(R&&!R.v51)R=v51Convert(cfCopy(R));
   var base=(R.ts||0)>(L.ts||0)?R:L,oth=base===R?L:R,M=cfCopy(base),rst=Math.max(L.rstAt||0,R.rstAt||0);
@@ -2542,7 +2551,7 @@ function cfMergeIn(rm){
   CLOUD_AT=rm.updated_at;
   var c=rm.data,L=cfCopy(S),M=mergeStates(L,c),changed=JSON.stringify(M)!==JSON.stringify(L);
   if(changed){
-    try{localStorage.setItem('cf-before-merge:'+USER.id,JSON.stringify(L))}catch(e){}
+    try{cfDbPut({id:'before-merge:'+USER.id,ts:Date.now(),snapshot:JSON.stringify(L),queuedAt:Date.now()})}catch(e){}
     cfAdopt(M);S.ts=Math.max(L.ts||0,c.ts||0,Date.now());lastStr=sig();
     try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
     try{render()}catch(e){}}
@@ -2550,14 +2559,14 @@ function cfMergeIn(rm){
 /* compare-and-set write: succeeds only if the cloud row is still the version this device last saw */
 function cfWrite(t,data,seen){
   var at=new Date().toISOString(),req=seen
-    ?api('/rest/v1/cf_state?user_id=eq.'+USER.id+'&updated_at=eq.'+encodeURIComponent(seen),{m:'PATCH',tok:t,h:{Prefer:'return=representation'},b:{data:data,updated_at:at}})
-    :api('/rest/v1/cf_state?on_conflict=user_id',{m:'POST',tok:t,h:{Prefer:'resolution=ignore-duplicates,return=representation'},b:{user_id:USER.id,data:data,updated_at:at}});
+    ?api('/rest/v1/cf_state?user_id=eq.'+USER.id+'&updated_at=eq.'+encodeURIComponent(seen)+'&select=updated_at',{m:'PATCH',tok:t,h:{Prefer:'return=representation'},b:{data:data,updated_at:at}})
+    :api('/rest/v1/cf_state?on_conflict=user_id&select=updated_at',{m:'POST',tok:t,h:{Prefer:'resolution=ignore-duplicates,return=representation'},b:{user_id:USER.id,data:data,updated_at:at}});
   return req.then(function(r){if(Array.isArray(r)&&r.length){CLOUD_AT=r[0].updated_at||at;return true}return false})}
 function save(){
   if(!USER)return;
   var g=sig();
   if(lastStr===undefined)lastStr=g;else if(g!==lastStr){lastStr=g;S.ts=Date.now();schedPush();if(S.sess&&S.sess.share)schedLive()}
-  try{localStorage.setItem(KEY,JSON.stringify(S));if(USER&&DIRTY)queueOfflineSnapshot(JSON.stringify(S),S.ts||Date.now())}catch(e){}
+  try{localStorage.setItem(KEY,JSON.stringify(S));if(USER&&DIRTY)queueOfflineSnapshot(null,S.ts||Date.now())}catch(e){}
 }
 function busy(){return S.games.some(Boolean)||S.lineup.length>0}
 function sc(n){var p=S.p[n];return S.mode==='record'?(p.w+1)/(p.w+p.l+2)*4+1:p.r}
@@ -2870,7 +2879,7 @@ function annStart(){try{audioSes('transient-solo');var u=silentUrl();if(!u)retur
   var pr=SILAUD.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}
 function annEnd(id){if(id!==ANN)return;try{if(SILAUD)SILAUD.pause()}catch(e){}if(ASET)audioSes('auto')}
 /* Offline neural announcement voice. All Piper runtime files and the English model
-   are bundled in this Netlify deployment. They are fetched from this same site on first use,
+   are bundled in this deployment. They are fetched from this same site on first use,
    then the service worker can cache them for later/offline use. No external CDN or cloud TTS. */
 var VAUD=null;
 var PIPER_ENGINE=null,PIPER_LOAD=null,PIPER_SCRIPT_PROMISES={};
@@ -3662,7 +3671,6 @@ function endSession(){
     S.lastPostRecap={id:'cf'+endedAt,name:S.sess.name,start:S.sess.start,end:endedAt,m:matches,mw:miWinner,p:pl};
     POST_PHONES={};POST_PHONE_LOADING=false;POST_PHONE_LOADED=false;
     queueLoyaltySessionStamps(String(sessionStart),S.sess.name,sessionAttendees,lxAwardCandidates(pl));
-    try{if(S.wl&&S.wl.length)exportWaitTimes(S.sessions[0],true)}catch(e){}
   }
   S.games=S.games.map(function(){return null});S.hd=[];S.ends=[];S.cs=[];S.sc=[];S.em=[];S.queue=[];S.hist=[];S.lineup=[];S.sched=[];S.hadLineup=false;S.act0=null;S.newc=[];S.wl=[];S.wseq=0;
   Object.keys(S.p).forEach(function(n){S.p[n].w=S.p[n].l=0;S.p[n].o=0;S.p[n].pa=false;delete S.p[n].cap;delete S.p[n].cl;delete S.p[n].lc;delete S.p[n].at;delete S.p[n].act});
@@ -3821,13 +3829,37 @@ function attendanceAnalytics(period,rangeFrom,rangeTo){
   return {players:players,byName:byName,totalPlayers:players.length,newPlayers:newCount,returningPlayers:players.length-newCount,sessionCount:records.length,totalAttendance:total,average:records.length?total/records.length:0,records:records,window:window};
 }
 /* v82: all-time sessions attended for a profile (the Player Pool used to count only the current week). Matches by name or by profile ID. */
-function profileAttendCount(p){
+function profileAttendBase(p){
   var keys={};[p.display_name,p.full_name].forEach(function(x){if(x)keys[playerNameKey(x)]=1});
   var n=0,byName=function(list){return list.some(function(x){return keys[playerNameKey(x)]})};
   (Array.isArray(S.sessions)?S.sessions:[]).forEach(function(ss){
     if(byName(attendanceNamesForSession(ss))||(ss.p||[]).some(function(e){return e&&e.profileId&&e.profileId===p.id}))n++});
   if(S.sess&&byName(currentAttendees()))n++;
   return n}
+/* v99: earlier sessions the organizer added by hand (att0 on the player record) are included in the total */
+function poolRecordName(p){if(!p)return '';var ks=Object.keys(S.p||{}),byId=p.id?ks.filter(function(n){return S.p[n]&&S.p[n].profileId===p.id})[0]:'';if(byId)return byId;var k=playerNameKey(p.display_name||'');return ks.filter(function(n){return playerNameKey(n)===k})[0]||''}
+function profileAttendExtra(p){var n=poolRecordName(p),r=n&&S.p[n];return r&&+r.att0>0?Math.floor(+r.att0):0}
+function profileAttendCount(p){return profileAttendBase(p)+profileAttendExtra(p)}
+/* exact rating typed by the organizer: the level follows the rating, the change is logged as a manual edit and wins any sync merge */
+function setPlayerRatingExact(n,val){var p=S.p[n];if(!p)return false;val=Math.round(Math.min(RMAX,Math.max(RMIN,+val))*100)/100;var old=+p.r;if(!(old>=0))old=BASE[p.s||3];var lv=levelOf(val);if(Math.abs(old-val)<0.0049&&p.s===lv)return false;p.r=val;p.s=lv;logRate(n,old,val,{adj:'Rating set manually',man:1});p.mt=Date.now();return true}
+/* v100: earlier sessions lost from the app: one rating-history entry per session (oldest first), flagged pre. The chain ends at the rating the player had
+   before their first rated match in the app (or at the current rating when there is none), so Overall change, Start and Sess. carry on as one record. */
+function parsePreList(txt){txt=String(txt||'').trim();if(!txt)return [];var parts=txt.split(/[\s,;]+/).filter(Boolean),out=[];for(var i=0;i<parts.length;i++){var v=+parts[i].replace('−','-');if(!isFinite(v))return null;out.push(Math.round(v*100)/100)}return out}
+function poolAnchor(n,newR,level){var q=n&&S.p[n];if(q){var fr=(q.rh||[]).filter(function(x){return !x.adj&&!x.pre})[0];if(fr)return +fr.b;return newR!=null?+newR:+q.r}return newR!=null?+newR:(BASE[level||3]||2.5)}
+function setEarlierSessions(n,list,dropLast){var q=S.p[n];if(!q)return;var rh=(q.rh||[]).filter(function(x){return !x.pre}),fr=rh.filter(function(x){return !x.adj})[0];
+  if(dropLast&&list.length&&!fr&&rh.length&&rh[rh.length-1].man)rh.pop();/* the manual-rating line made in this same save would repeat what these sessions already explain */
+  var anchor=fr?+fr.b:+q.r,sum=list.reduce(function(a,x){return a+x},0),b=anchor-sum,t0=(rh.length?rh[0].t:Date.now())-list.length*1000,pre=[];
+  list.forEach(function(d,k){var a=b+d;pre.push({t:t0+k*1000,sid:'pre'+(k+1),sn:'Earlier session '+(k+1),b:Math.round(b*1000)/1000,a:Math.round(a*1000)/1000,d:Math.round(d*1000)/1000,pre:1});b=a});
+  q.rh=pre.concat(rh);q.mt=Date.now()}
+function applyPoolRecordEdits(pr,e,dispName){if(!pr||!e||(e.r==null&&e.a==null))return;var n=e.name&&S.p[e.name]?e.name:'';if(!n){n=dispName||pr.display_name;if(!n)return;reg(n,+pr.level||3,pr.gender||'')}var q=S.p[n];if(pr.id&&!q.profileId)q.profileId=pr.id;
+  var rh0=(q.rh||[]).length;if(e.r!=null)setPlayerRatingExact(n,e.r);
+  if(e.pre!=null)setEarlierSessions(n,e.pre,(q.rh||[]).length>rh0);
+  if(e.a!=null||e.pre!=null){var k=(q.rh||[]).filter(function(x){return x.pre}).length,extra=e.a!=null?Math.max(0,Math.floor(e.a)-profileAttendBase(pr)):(+q.att0||0);extra=Math.max(extra,k);if(extra)q.att0=extra;else delete q.att0;q.mt=Date.now()}
+  save()}
+function poolRecSection(p){if(!p)return '';var rn=poolRecordName(p),rec=rn?S.p[rn]:null,base=profileAttendBase(p),tot=profileAttendCount(p),rv=rec&&rec.r!=null?(+rec.r).toFixed(2):'',preV=((rec&&rec.rh)||[]).filter(function(x){return x.pre}).map(function(x){return (+x.d).toFixed(2)}).join(', ');
+  return '<fieldset class="ph-rec"><legend>Club record (organizer only)</legend><div class="ph-grid"><label>Rating (1.00 to 6.00)<input id="pho-rating" type="number" step="0.01" min="1" max="6" inputmode="decimal" placeholder="Not rated yet" value="'+rv+'" data-orig="'+rv+'"></label><label>Sessions attended<input id="pho-att" type="number" step="1" min="'+base+'" inputmode="numeric" value="'+tot+'" data-orig="'+tot+'" data-base="'+base+'"></label></div><label class="ph-pre">Earlier sessions lost from the app: rating change of each one, oldest first<input id="pho-pre" type="text" inputmode="decimal" placeholder="e.g. 0.53, 0.47" value="'+preV+'" data-orig="'+preV+'" autocomplete="off"></label><div id="pho-pre-hint" class="rec"></div><p class="rec">Rating: type the exact value. The level used in matches follows the rating, and the change appears in the player’s rating history as a manual edit (it does not count towards Most Improved). Sessions attended: '+base+' saved session'+(base===1?'':'s')+' found. If earlier sessions were deleted, enter the real total and the missing ones are added as earlier sessions. It cannot be lower than the saved sessions. Earlier sessions: each number becomes one session in the player’s history (for example 0.53, 0.47 = two sessions that gained 0.53 and 0.47). They count as sessions for the Overall ranking and Most Improved, and the starting rating is worked out for you (current rating minus the total). They also count as sessions attended.</p></fieldset>'}
+function poolPreHint(){var h=document.getElementById('pho-pre-hint'),pe=document.getElementById('pho-pre'),re=document.getElementById('pho-rating');if(!h||!pe)return;var L=parsePreList(pe.value);if(L===null){h.textContent='Type numbers separated by commas, for example 0.53, 0.47.';return}if(!L.length){h.textContent='';return}var sm=L.reduce(function(a,x){return a+x},0),cur=re&&re.value!==''?+re.value:NaN,f=function(x){return (x>=0?'+':'−')+Math.abs(x).toFixed(2)};h.textContent=L.length+' earlier session'+(L.length===1?'':'s')+', total '+f(sm)+(isFinite(cur)?'. Starting rating '+(cur-sm).toFixed(2)+', now '+cur.toFixed(2)+'.':'. Enter the current rating above to see the starting rating.')}
+document.addEventListener('input',function(e){var t=e.target;if(t&&(t.id==='pho-pre'||t.id==='pho-rating'))poolPreHint()});
 function profileTagKey(p){return p&&p.id?'profile:'+String(p.id):'name:'+playerNameKey(p&&(p.display_name||p.full_name)||'')}
 function membershipTypeLabel(v){return v==='founding'?'Founding Member':v==='monthly'?'Club Member':v==='pay-per-play'?'Drop In':'Not assigned'}
 function memberTagLabel(v){return v==='founding'?'Founding Member':v==='monthly'?'Club Member':v==='pay-per-play'?'Drop In':'Not tagged'}
@@ -3937,15 +3969,15 @@ function ratingChart(rh){
   pts.forEach(function(q,i){if(i>1&&q.s!==pts[i-1].s)seps+='<line class="sep" x1="'+X(i-1).toFixed(1)+'" x2="'+X(i-1).toFixed(1)+'" y1="'+T+'" y2="'+(h-B)+'"/>';if(pts.length<=60)dots+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(q.v).toFixed(1)+'" r="2.2"/>'});
   return '<svg class="rchart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Rating progression from '+pts[0].v.toFixed(2)+' to '+pts[pts.length-1].v.toFixed(2)+'"><text x="2" y="'+(T+8)+'">'+mx.toFixed(2)+'</text><text x="2" y="'+(h-B)+'">'+mn.toFixed(2)+'</text><line x1="'+L+'" x2="'+(w-R)+'" y1="'+(h-B)+'" y2="'+(h-B)+'" stroke="currentColor" opacity=".2"/>'+seps+'<polyline points="'+line+'"/>'+dots+'<text x="'+L+'" y="'+(h-4)+'">Start</text><text x="'+(w-R)+'" y="'+(h-4)+'" text-anchor="end">Now '+pts[pts.length-1].v.toFixed(2)+'</text></svg><p class="lbn">Dashed lines mark a new session.</p>'}
 function ratingDetail(sel,p,sd,sessOn,back,note){
-    var rh=p.rh||[],rated=rh.filter(function(x){return !x.adj}),wn=rated.filter(function(x){return x.res==='W'}).length,first=rh.length?rh[0].b:p.r,od=p.r-first,cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
-    var gs={},order=[];rh.forEach(function(x){var k=x.sid||0;if(!gs[k]){gs[k]={sid:k,sn:x.sn,b:x.b,a:x.a,w:0,l:0,d:0};order.push(k)}var g=gs[k];g.a=x.a;g.d+=x.d;if(!x.adj){if(x.res==='W')g.w++;else g.l++}});
+    var rh=p.rh||[],rated=rh.filter(function(x){return !x.adj&&!x.pre}),wn=rated.filter(function(x){return x.res==='W'}).length,first=rh.length?rh[0].b:p.r,od=p.r-first,cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
+    var gs={},order=[];rh.forEach(function(x){var k=x.sid||0;if(!gs[k]){gs[k]={sid:k,sn:x.sn,b:x.b,a:x.a,w:0,l:0,d:0,pre:!!x.pre};order.push(k)}var g=gs[k];g.a=x.a;g.d+=x.d;if(!x.adj&&!x.pre){if(x.res==='W')g.w++;else g.l++}});
     var tf=function(t){return new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})};
     return '<button class="link2" '+back+'>← All Ratings</button><div class="rating-detail-heading">'+playerAvatar(sel,p.photo||'')+'<h2>'+esc(sel)+'</h2></div><div class="rt-tiles"><div><b>'+p.r.toFixed(2)+'</b><span>Current rating · '+starsH(levelOf(p.r))+'</span></div><div><b class="'+cls(sd)+'">'+(sessOn?sgn(sd):'–')+'</b><span>This session</span></div><div><b class="'+cls(od)+'">'+(rh.length?sgn(od):'–')+'</b><span>Overall change</span></div><div><b>'+wn+'–'+(rated.length-wn)+'</b><span>Rated matches (W–L)</span></div></div>'+
       '<h3 class="lbt">Rating Progression</h3>'+ratingChart(rh)+
-      '<h3 class="lbt">Sessions</h3>'+(order.length?'<div class="tbw"><table><thead><tr><th>Session</th><th class="n">W–L</th><th class="n">Start</th><th class="n">End</th><th class="n">Change</th></tr></thead><tbody>'+order.slice().reverse().map(function(k){var g=gs[k];return '<tr><td>'+esc(g.sn||'Earlier')+(g.sid?'<br><small class="lbn">'+fd(g.sid)+'</small>':'')+'</td><td class="n">'+g.w+'–'+g.l+'</td><td class="n">'+g.b.toFixed(2)+'</td><td class="n">'+g.a.toFixed(2)+'</td><td class="n '+cls(g.d)+'">'+sgn(g.d)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="lbn">No sessions with rated matches yet.</p>')+
+      '<h3 class="lbt">Sessions</h3>'+(order.length?'<div class="tbw"><table><thead><tr><th>Session</th><th class="n">W–L</th><th class="n">Start</th><th class="n">End</th><th class="n">Change</th></tr></thead><tbody>'+order.slice().reverse().map(function(k){var g=gs[k];return '<tr><td>'+esc(g.sn||'Earlier')+(g.sid&&!g.pre?'<br><small class="lbn">'+fd(g.sid)+'</small>':(g.pre?'<br><small class="lbn">Entered by the organizer</small>':''))+'</td><td class="n">'+(g.pre?'–':g.w+'–'+g.l)+'</td><td class="n">'+g.b.toFixed(2)+'</td><td class="n">'+g.a.toFixed(2)+'</td><td class="n '+cls(g.d)+'">'+sgn(g.d)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="lbn">No sessions with rated matches yet.</p>')+
       '<h3 class="lbt">Match History</h3>'+(rh.length?'<div class="tbw"><table><thead><tr><th>When</th><th>Match</th><th class="n">Before</th><th class="n">After</th><th class="n">Adjustment</th></tr></thead><tbody>'+rh.slice().reverse().map(function(x){
-        var what=x.adj?'<i>'+esc(x.adj)+'</i>':'<b class="'+(x.res==='W'?'up':'dn')+'">'+(x.res==='W'?'Won':'Lost')+'</b>'+(x.sc?' '+x.sc[0]+'–'+x.sc[1]:'')+(x.ty==='rr'?' · Round Robin':'')+'<br><small class="lbn">with '+(x.tm&&x.tm.length?x.tm.map(esc).join(', '):'–')+' · vs '+(x.op||[]).map(esc).join(' &amp; ')+'</small>';
-        return '<tr><td>'+tf(x.t)+(x.sn?'<br><small class="lbn">'+esc(x.sn)+'</small>':'')+'</td><td>'+what+'</td><td class="n">'+x.b.toFixed(2)+'</td><td class="n">'+x.a.toFixed(2)+'</td><td class="n '+cls(x.d)+'">'+sgn(x.d)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="lbn">No rating changes recorded yet. Each finished match adds a line here with the rating before and after.</p>')+(note||'');
+        var what=x.pre?'<i>Earlier session (entered by the organizer)</i>':x.adj?'<i>'+esc(x.adj)+'</i>':'<b class="'+(x.res==='W'?'up':'dn')+'">'+(x.res==='W'?'Won':'Lost')+'</b>'+(x.sc?' '+x.sc[0]+'–'+x.sc[1]:'')+(x.ty==='rr'?' · Round Robin':'')+'<br><small class="lbn">with '+(x.tm&&x.tm.length?x.tm.map(esc).join(', '):'–')+' · vs '+(x.op||[]).map(esc).join(' &amp; ')+'</small>';
+        return '<tr><td>'+(x.pre?esc(x.sn||'Earlier session'):tf(x.t)+(x.sn?'<br><small class="lbn">'+esc(x.sn)+'</small>':''))+'</td><td>'+what+'</td><td class="n">'+x.b.toFixed(2)+'</td><td class="n">'+x.a.toFixed(2)+'</td><td class="n '+cls(x.d)+'">'+sgn(x.d)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="lbn">No rating changes recorded yet. Each finished match adds a line here with the rating before and after.</p>')+(note||'');
 }
 function ratingsTab(){
   var el=document.getElementById('ratings');if(!el)return;
@@ -3957,13 +3989,16 @@ function ratingsTab(){
       acts='<div class="ratings-actions"><button class="lb reset-mini" data-a="rreset">'+(rresetArmed?'Confirm Reset':'Reset Ratings')+'</button>'+shareControl('shotratings')+'</div>';
   if(v==='a'){
     var allr=Object.keys(S.p).map(function(n){var q=S.p[n];return {n:n,photo:q.photo||'',r:q.r,mi:miStats(n)}}).filter(function(x){return x.mi&&x.mi.a.m>0});
-    el.innerHTML='<h2>Player Ratings</h2>'+sub+miAllHTML(allr)+acts;return}
-  var pres0=allNames(),part0=sessParticipants(),rows=Object.keys(S.p).filter(function(n){var q=S.p[n];return q.w+q.l>0||pres0.indexOf(n)>=0||part0[n]}).map(function(n){var q=S.p[n];var ss=sessStart(n);return {n:n,photo:q.photo||'',up:promo(n),w:q.w,l:q.l,r:q.r,pv:ss,ld:q.r-ss,mi:miStats(n),m:(q.rh||[]).filter(function(x){return !x.adj}).length}}).sort(function(a,b){var da=Math.round((a.ld||0)*100),db=Math.round((b.ld||0)*100);return db-da||b.r-a.r||a.n.localeCompare(b.n)});
+    el.innerHTML='<h2>Player Ratings</h2>'+sub+mipHTML(mipCompute())+acts;return}
+  var pres0=allNames(),part0=sessParticipants(),rows=Object.keys(S.p).filter(function(n){var q=S.p[n];return q.w+q.l>0||pres0.indexOf(n)>=0||part0[n]}).map(function(n){var q=S.p[n];var ss=sessStart(n);return {n:n,photo:q.photo||'',up:promo(n),w:q.w,l:q.l,r:q.r,pv:ss,ld:q.r-ss,mi:miStats(n),m:(q.rh||[]).filter(function(x){return !x.adj&&!x.pre}).length}}).sort(function(a,b){var da=Math.round((a.ld||0)*100),db=Math.round((b.ld||0)*100);return db-da||b.r-a.r||a.n.localeCompare(b.n)});
   var rest=miRest(rows,'s');el.innerHTML='<h2>Player Ratings</h2>'+sub+miCard(rows,'s')+'<p class="lbn">Ranked by rating gained: players with the biggest Change are on top. Prev is the rating at the start of the session, Now is the latest rating, and Change is the difference. Tap a player for the full history.</p>'+(rest.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rest.map(function(o){var x=o.x,i=o.i;return '<tr data-a="rsel" data-v="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld)+'">'+(x.pv==null?'–':arrow(x.ld))+'</td></tr>'}).join('')+'</tbody></table></div>':(rows.length?'':'<p class="empty-q">Players and their ratings appear here.</p>'))+acts}
 var VR='';
-function vRatings(b,mvw){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if(sx)return ratingDetail(sx.n,{r:sx.r,rh:sx.h||[],photo:sx.photo||''},sx.rd||0,true,'data-vrb="1"',sx.hn>(sx.h||[]).length?'<p class="lbn">Showing the latest '+(sx.h||[]).length+' rating changes.</p>':'');
+var HXC={},HXL={};
+  /* v98: rating history for the live viewer. It comes with the snapshot (older setup) or is fetched once per player when opened. */
+  function hxFor(sx,dd,redraw){if(sx.h)return sx.h;if(dd&&dd.hx&&dd.hx[sx.n])return dd.hx[sx.n];var c=HXC[sx.n];if(c&&c.hn===sx.hn)return c.h;if(!HXL[sx.n]){HXL[sx.n]=1;api('/rest/v1/rpc/get_live_hist',{m:'POST',b:{p_code:LIVE,p_name:sx.n}}).then(function(h){HXC[sx.n]={hn:sx.hn,h:Array.isArray(h)?h:[]};delete HXL[sx.n];if(VR===sx.n&&redraw)redraw()}).catch(function(){HXC[sx.n]={hn:sx.hn,h:[]};delete HXL[sx.n];if(VR===sx.n&&redraw)redraw()})}return []}
+  function vRatings(b,mvw,dd,redraw){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if(sx){var sh=hxFor(sx,dd,redraw);return ratingDetail(sx.n,{r:sx.r,rh:sh,photo:sx.photo||''},sx.rd||0,true,'data-vrb="1"',HXL[sx.n]?'<p class="lbn">Loading rating history…</p>':sx.hn>sh.length?'<p class="lbn">Showing the latest '+sh.length+' rating changes.</p>':'');}
   var v=mvw==='a'?'a':'s',sub=miSub(function(k){return 'data-mv="'+k+'"'},v),mrows=b.map(function(x){return {n:x.n,photo:x.photo||'',r:x.r,pv:x.pv,mi:x.mi}});
-  if(v==='a')return '<h2>Player Ratings</h2>'+sub+miAllHTML(mrows.filter(function(x){return x.mi&&x.mi.a&&x.mi.a.m>0}));
+  if(v==='a'){var mm=dd&&dd.mip?mipFromSnap(dd.mip):null;if(mm){var bi={};b.forEach(function(x){bi[x.n]=x});return '<h2>Player Ratings</h2>'+sub+mipHTML(mm,function(n){var x=bi[n]||{};return {photo:x.photo||'',r:x.r}})}return '<h2>Player Ratings</h2>'+sub+miAllHTML(mrows.filter(function(x){return x.mi&&x.mi.a&&x.mi.a.m>0}))}
   var rows=b.slice().sort(function(a,c){var da=Math.round((a.ld||0)*100),dc=Math.round((c.ld||0)*100);return dc-da||c.r-a.r||a.n.localeCompare(c.n)}),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
   var rest=miRest(rows,'s');return '<h2>Player Ratings</h2>'+sub+miCard(mrows,'s')+'<p class="lbn">Ranked by rating gained this session. Tap your name to see your full rating history.</p>'+(rest.length?'<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Level</th><th class="n">W–L</th><th class="n">Now</th><th class="n">Prev</th><th class="n">Change</th></tr></thead><tbody>'+rest.map(function(o){var x=o.x,i=o.i;return '<tr data-vr="'+esc(x.n)+'" tabindex="0" role="button"><td>'+(i+1)+'</td><td class="rplayer">'+playerAvatar(x.n,x.photo,'rating-avatar')+'<span>'+esc(x.n)+(x.up?'<br><small class="promo'+(/Down/.test(x.up)?' down':'')+'">'+esc(x.up)+'</small>':'')+'</span></td><td>'+starsH(levelOf(x.r))+'</td><td class="n">'+x.w+'–'+x.l+'</td><td class="n"><b>'+x.r.toFixed(2)+'</b></td><td class="n">'+(x.pv==null?'–':x.pv.toFixed(2))+'</td><td class="n '+cls(x.ld||0)+'">'+(x.pv==null?'–':arrow(x.ld||0))+'</td></tr>'}).join('')+'</tbody></table></div>':(rows.length?'':'<p class="empty-q">Ratings appear here once players join.</p>'))}
 /* ===== v50: Most Improved ===== */
@@ -3971,7 +4006,7 @@ function vRatings(b,mvw){var sx=VR&&b.filter(function(x){return x.n===VR})[0];if
    Window "s" = the current session, "a" = overall (everything in the rating history since the last Reset Ratings).
    A player needs a minimum number of rated matches to be ranked, so one lucky game cannot win the title. */
 var MI_MIN={s:1},MI_SESS=2; /* session view: 1 rated match is enough; Overall: a player must have taken part in at least 2 sessions */
-function miWin(rh,sid){var u=rh.filter(function(x){return !x.adj&&(!sid||x.sid===sid)}),d=u.reduce(function(a,x){return a+x.d},0),w=u.filter(function(x){return x.res==='W'}).length;var ss={};u.forEach(function(x){ss[x.sid||0]=1});return {d:+d.toFixed(6),m:u.length,w:w,sn:Object.keys(ss).length,b:u.length?+u[0].b.toFixed(3):null}}
+function miWin(rh,sid){var u=rh.filter(function(x){return !x.adj&&(!sid||x.sid===sid)}),d=u.reduce(function(a,x){return a+x.d},0),mm=u.filter(function(x){return !x.pre}),w=mm.filter(function(x){return x.res==='W'}).length;var ss={};u.forEach(function(x){ss[x.sid||0]=1});/* v100: entries marked pre are earlier sessions entered by hand: they add to sessions and rating gained, never to matches or wins */return {d:+d.toFixed(6),m:mm.length,w:w,sn:Object.keys(ss).length,b:u.length?+u[0].b.toFixed(3):null}}
 function miStats(n){var p=S.p[n];if(!p)return null;var rh=p.rh||[];return {s:S.sess?miWin(rh,S.sess.start):miWin([],0),a:miWin(rh,0)}}
 function miRank(rows,view){
   var all=rows.filter(function(x){return x.mi&&x.mi[view]}).map(function(x){return {x:x,s:x.mi[view]}}),
@@ -4008,7 +4043,58 @@ function miCard(rows,view){var R=miRank(rows,view);if(!R.lead.length)return '';
     return '<article class="mi-card"><svg class="mi-trophy" viewBox="0 0 40 41" role="img" aria-label="Most Improved">'+cfTrophy3D('mt'+view+ix)+'</svg><span class="mi-photo">'+playerAvatar(x.n,x.photo||'')+'</span><div class="mi-main"><div class="pname">'+esc(x.n)+'</div><div class="pstars">'+starsH(lvl)+'</div><div class="pbadge">'+lab+'</div></div><div class="mi-stats"><div class="mi-now mi-prev"><b>'+(+pv).toFixed(2)+'</b><small>Prev</small></div><div class="mi-now mi-cur"><b>'+x.r.toFixed(2)+'</b><small>Now</small></div><div class="pmetrics"><b class="mi-d">'+sgn(o.s.d)+'</b> rating · '+o.s.w+'W–'+(o.s.m-o.s.w)+'L</div></div></article>'}).join('')+'</div>'}
 function miRest(rows,view){var R=miRank(rows,view),lead={};R.lead.forEach(function(o){lead[o.x.n]=1});return rows.map(function(x,i){return {x:x,i:i}}).filter(function(o){return !lead[o.x.n]})}
 function miSub(vb,view){return '<div class="seg lbseg" role="tablist">'+[['s','This Session'],['a','Overall']].map(function(t){return '<button role="tab" '+vb(t[0])+' aria-selected="'+(view===t[0])+'" aria-pressed="'+(view===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'}
-/* Overall sub-tab: total rating gained over every session a player took part in (needs MI_SESS sessions to be ranked) */
+/* ===== v101: Overall "Most Improved Player" (replaces the old total-gain ranking in Ratings > Overall) =====
+   Performance rate = rating gained / completed games in a session.
+   Improvement = current-session rate - rate of the immediately previous session.
+   A player must have completed at least one game in BOTH sessions. The Men's and Women's MVP (rank 1 of the session Leaderboard
+   among men / among women in the current session) are excluded. Highest improvement wins (even if it is negative when nobody improved);
+   tie-breakers: higher rating gained in the current session, then more completed games.
+   Everything is read from each player's rating history (sid = session start), so it still works if a saved session was deleted. */
+function mipTimeline(){var set={};(S.sessions||[]).forEach(function(ss){if(ss&&typeof ss.start==='number')set[ss.start]=1});
+  Object.keys(S.p||{}).forEach(function(n){(S.p[n].rh||[]).forEach(function(x){if(x&&typeof x.sid==='number'&&x.sid>0&&!x.adj&&!x.pre)set[x.sid]=1})});
+  if(S.sess&&typeof S.sess.start==='number')set[S.sess.start]=1;
+  return Object.keys(set).map(Number).sort(function(a,b){return a-b})}
+function mipAgg(n,sid){var g=0,d=0;((S.p[n]&&S.p[n].rh)||[]).forEach(function(x){if(x&&x.sid===sid&&!x.adj&&!x.pre){g++;d+=+x.d||0}});return {g:g,d:d}}
+function mipSessName(sid){if(S.sess&&S.sess.start===sid)return S.sess.name||'Current Session';var ss=(S.sessions||[]).filter(function(x){return x&&x.start===sid})[0];if(ss&&ss.name)return ss.name;
+  var nm='';Object.keys(S.p||{}).forEach(function(n){(S.p[n].rh||[]).forEach(function(x){if(!nm&&x&&x.sid===sid&&x.sn)nm=x.sn})});return nm||'Earlier session'}
+/* Leaderboard rows of one session (same fields and order rules as the Leaderboard tab) */
+function mipBoardRows(sid){var rows=[],ps,add=function(n,w,l,r,q){var g=(w||0)+(l||0);if(g>0)rows.push({n:n,g:g,w:w||0,l:l||0,r:+r||0,pf:q.pf,pd:q.pf-q.pa,x:(S.p[n]&&S.p[n].g)||''})};
+  if(S.sess&&S.sess.start===sid){ps=pstats(S.hist);Object.keys(S.p).forEach(function(n){var p=S.p[n];add(n,p.w,p.l,p.r,ps[n]||{pf:0,pa:0})});return rows}
+  var ss=(S.sessions||[]).filter(function(x){return x&&x.start===sid})[0];
+  if(ss){ps=pstats(ss.m);(ss.p||[]).forEach(function(e){add(e.n,e.w,e.l,e.r,ps[e.n]||{pf:0,pa:0})});return rows}
+  Object.keys(S.p||{}).forEach(function(n){var es=(S.p[n].rh||[]).filter(function(x){return x&&x.sid===sid&&!x.adj&&!x.pre});if(!es.length)return;var w=es.filter(function(x){return x.res==='W'}).length;add(n,w,es.length-w,es[es.length-1].a,{pf:0,pa:0})});
+  return rows}
+function mipMvps(sid){var rows=mipBoardRows(sid),out=[];[['M','Men'],['W','Women']].forEach(function(gd){var c=rows.filter(function(x){return x.x===gd[0]}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(c);c.forEach(function(x,i){if(rk[i].r===1)out.push({n:x.n,x:gd[1]})})});return out}
+function mipFinish(M){var E=1e-9,q=function(v){return Math.round(v*1e6)/1e6};
+  M.rows.forEach(function(o){o.r1=o.d1/o.g1;o.r0=o.d0/o.g0;o.imp=o.r1-o.r0});
+  M.rows.sort(function(a,b){return (Math.abs(q(b.imp)-q(a.imp))>E?q(b.imp)-q(a.imp):0)||(Math.abs(q(b.d1)-q(a.d1))>E?q(b.d1)-q(a.d1):0)||b.g1-a.g1||a.n.localeCompare(b.n)});
+  var same=function(a,b){return Math.abs(q(a.imp)-q(b.imp))<E&&Math.abs(q(a.d1)-q(b.d1))<E&&a.g1===b.g1};
+  M.rk=[];M.rows.forEach(function(o,i){M.rk.push(i>0&&same(M.rows[i-1],o)?M.rk[i-1]:i+1)});
+  M.tied=M.rows.map(function(o,i){return (i>0&&same(M.rows[i-1],o))||(i<M.rows.length-1&&same(o,M.rows[i+1]))});
+  return M}
+function mipCompute(){var ids=mipTimeline(),cur=S.sess&&typeof S.sess.start==='number'?S.sess.start:ids[ids.length-1],ix=ids.indexOf(cur),M={cur:null,prev:null,rows:[],excl:[]};
+  if(cur==null||ix<1)return M;
+  var prev=ids[ix-1];M.cur={name:mipSessName(cur)};M.prev={name:mipSessName(prev)};M.excl=mipMvps(cur);
+  var ex={};M.excl.forEach(function(o){ex[o.n]=1});
+  Object.keys(S.p||{}).forEach(function(n){if(ex[n])return;var c=mipAgg(n,cur),b=mipAgg(n,prev);if(c.g<1||b.g<1)return;M.rows.push({n:n,g1:c.g,g0:b.g,d1:c.d,d0:b.d})});
+  return mipFinish(M)}
+/* compact copy for the live viewer (top 20 only) */
+function mipSnap(M){if(!M||!M.cur)return null;return {c:M.cur.name,p:M.prev.name,x:M.excl.map(function(o){return [o.n,o.x]}),r:M.rows.slice(0,20).map(function(o){return [o.n,o.g1,o.g0,+o.d1.toFixed(4),+o.d0.toFixed(4)]})}}
+function mipFromSnap(sn){if(!sn)return null;var M={cur:{name:sn.c},prev:{name:sn.p},excl:(sn.x||[]).map(function(a){return {n:a[0],x:a[1]}}),rows:(sn.r||[]).map(function(a){return {n:a[0],g1:a[1],g0:a[2],d1:a[3],d0:a[4]}})};return mipFinish(M)}
+function mipHTML(M,info){info=info||function(n){var q=S.p[n]||{};return {photo:q.photo||'',r:q.r}};
+  var f3=function(x){x=Math.round(x*1000)/1000;return (x>=0?'+':'−')+Math.abs(x).toFixed(3)},f2=function(x){x=Math.round(x*100)/100;return (x>=0?'+':'−')+Math.abs(x).toFixed(2)},cls=function(x){return x>0.0000005?'up':x<-0.0000005?'dn':''};
+  var out='<p class="lbn"><b>Most Improved Player</b> compares the rating a player gains per completed game in the current session with the immediately previous session. Improvement = current rate − previous rate. A player must have completed at least one game in both sessions. The Men’s and Women’s MVP (top of the session Leaderboard) are not eligible.</p>';
+  if(!M||!M.cur)return out+'<p class="empty-q">This needs a previous session and a current one. It appears once a second session has games.</p>';
+  out+='<p class="lbn">Current: <b>'+esc(M.cur.name)+'</b> · Previous: <b>'+esc(M.prev.name)+'</b>'+(M.excl.length?'<br>Not eligible (MVP): '+M.excl.map(function(o){return esc(o.n)+' ('+o.x+')'}).join(', '):'')+'</p>';
+  if(!M.rows.length)return out+'<p class="empty-q">No eligible player yet. A player needs at least one completed game in both sessions.</p>';
+  var lead=M.rows.filter(function(o,i){return M.rk[i]===1});
+  out+='<div class="mi-podium">'+lead.map(function(o,ix){var inf=info(o.n),lvl=levelOf(+inf.r||BASE[3]);
+    return '<article class="mi-card"><svg class="mi-trophy" viewBox="0 0 40 41" role="img" aria-label="Most Improved Player">'+cfTrophy3D('mtp'+ix)+'</svg><span class="mi-photo">'+playerAvatar(o.n,inf.photo||'')+'</span><div class="mi-main"><div class="pname">'+esc(o.n)+'</div><div class="pstars">'+starsH(lvl)+'</div><div class="pbadge">Most Improved · Overall'+(lead.length>1?' · Tied':'')+'</div></div><div class="mi-stats"><div class="mi-now mi-prev"><b>'+f3(o.r0)+'</b><small>Prev / game</small></div><div class="mi-now mi-cur"><b>'+f3(o.r1)+'</b><small>Now / game</small></div><div class="pmetrics"><b class="mi-d">'+f3(o.imp)+'</b> improvement · '+f2(o.d1)+' in '+o.g1+' game'+(o.g1===1?'':'s')+'</div></div></article>'}).join('')+'</div>';
+  if(lead[0].imp<=0.0000005)out+='<p class="lbn">Nobody improved on the previous session, so the highest improvement score is shown.</p>';
+  if(M.rows.length>lead.length)out+='<div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th class="n">Prev</th><th class="n">Now</th><th class="n">Improve</th></tr></thead><tbody>'+M.rows.map(function(o,i){var k=M.rk[i],md=k<=3&&o.imp>0.0000005;if(k===1)return '';var inf=info(o.n);
+    return '<tr class="'+(md?'mi'+k:'')+'"><td>'+(md?medal(k,30):(M.tied[i]?'T'+k:k))+'</td><td class="mipl"><div class="mip">'+playerAvatar(o.n,inf.photo||'','rating-avatar')+'<span>'+esc(o.n)+(md&&M.tied[i]?'<br><small class="tie">Tied</small>':'')+'<br><small class="lbn">'+f2(o.d1)+' · '+o.g1+' game'+(o.g1===1?'':'s')+'</small></span></div></td><td class="n">'+f3(o.r0)+'</td><td class="n">'+f3(o.r1)+'</td><td class="n '+cls(o.imp)+'"><b>'+f3(o.imp)+'</b></td></tr>'}).join('')+'</tbody></table></div>';
+  return out+'<p class="lbn">Rates are rating gained per completed game. Tie-breakers: higher rating gained in the current session, then more completed games.</p>'}
+/* (old Overall ranking, no longer used by the Overall tab) */
 function miAllHTML(rows){
   var R=miRank(rows,'a'),cls=function(x){return x>0.0049?'up':x<-0.0049?'dn':''};
   var out='<p class="lbn">Total rating gained across all the sessions a player took part in. Only rated match results count (manual level changes are ignored). '+(MI_SESS>1?' A player needs at least '+MI_SESS+' sessions to be ranked.':'')+'</p>'+miCard(rows,'a');
@@ -5202,10 +5288,10 @@ function drawProfiles(){
   var attendance=attendanceAnalytics().byName,isSessionPool=S.view==='session'&&!!S.sess;
   el.innerHTML=cnt+'<div class="tbw ph-directory-scroll"><table class="ph-directory-table"><thead><tr><th>Player</th><th>Level</th><th>Sessions Attended</th><th>Membership Type</th><th>Profile</th><th>Player Link</th><th>Actions</th></tr></thead><tbody>'+filtered.map(function(p){
     var nm=p.display_name||'Player',photo=p.photo||'',complete=!!(p.full_name&&p.whatsapp&&p.photo),key=profileTagKey(p),tag=S.memberTags[key]||'',count=profileAttendCount(p),details=(p.full_name||'Full name not added')+(p.gender?' · '+(p.gender==='M'?'Man':'Woman'):'')+(p.whatsapp?' · WhatsApp '+p.whatsapp:'')+(p.birthday?' · Birthday '+p.birthday:''),addAction=isSessionPool?'<button type="button" class="lv" data-pact="add" data-id="'+esc(String(p.id||''))+'">Add to Session</button>':'';
-    return '<tr><td><div class="ph-directory-person">'+playerAvatar(nm,photo)+'<span><b>'+esc(nm)+'</b><small>'+esc(details)+'</small></span></div></td><td class="ph-level">'+(p.level>=1&&p.level<=7?starsH(p.level)+'<small>'+esc(LV[p.level])+'</small>':'<small>Not set</small>')+'</td><td class="n ph-att"><b>'+count+'</b></td><td><select class="ph-member-select '+memberTypeClass(tag)+'" data-member-tag="'+esc(key)+'" aria-label="Membership type for '+esc(nm)+'"><option value=""'+(!tag?' selected':'')+'>Not tagged</option><option value="founding"'+(tag==='founding'?' selected':'')+'>Founding Member</option><option value="monthly"'+(tag==='monthly'?' selected':'')+'>Club Member</option><option value="pay-per-play"'+(tag==='pay-per-play'?' selected':'')+'>Drop In</option></select></td><td><span class="ph-profile-status '+(complete?'complete':'incomplete')+'">'+(complete?'Complete':'Incomplete')+'</span></td><td>'+playerLinkCell(p)+'</td><td><div class="ph-actions-inline"><button type="button" class="lv" data-pact="edit" data-id="'+esc(String(p.id||''))+'">Edit</button><button type="button" class="lv" data-pact="remove" data-id="'+esc(String(p.id||''))+'">Remove</button><button type="button" class="lv" data-pact="relink" data-id="'+esc(String(p.id||''))+'" title="Attach her older record, saved under a previous name">Link Old Record</button>'+addAction+rwBtn(p)+'</div></td></tr>';
+    return '<tr><td><div class="ph-directory-person">'+playerAvatar(nm,photo)+'<span><b>'+esc(nm)+'</b><small>'+esc(details)+'</small></span></div></td><td class="ph-level">'+(p.level>=1&&p.level<=7?starsH(p.level)+'<small>'+esc(LV[p.level])+'</small>':'<small>Not set</small>')+(function(){var rn=poolRecordName(p),rr=rn&&S.p[rn];return rr&&rr.r!=null?'<small class="ph-rate">Rating '+(+rr.r).toFixed(2)+'</small>':''})()+'</td><td class="n ph-att"><b>'+count+'</b></td><td><select class="ph-member-select '+memberTypeClass(tag)+'" data-member-tag="'+esc(key)+'" aria-label="Membership type for '+esc(nm)+'"><option value=""'+(!tag?' selected':'')+'>Not tagged</option><option value="founding"'+(tag==='founding'?' selected':'')+'>Founding Member</option><option value="monthly"'+(tag==='monthly'?' selected':'')+'>Club Member</option><option value="pay-per-play"'+(tag==='pay-per-play'?' selected':'')+'>Drop In</option></select></td><td><span class="ph-profile-status '+(complete?'complete':'incomplete')+'">'+(complete?'Complete':'Incomplete')+'</span></td><td>'+playerLinkCell(p)+'</td><td><div class="ph-actions-inline"><button type="button" class="lv" data-pact="edit" data-id="'+esc(String(p.id||''))+'">Edit</button><button type="button" class="lv" data-pact="remove" data-id="'+esc(String(p.id||''))+'">Remove</button><button type="button" class="lv" data-pact="relink" data-id="'+esc(String(p.id||''))+'" title="Attach her older record, saved under a previous name">Link Old Record</button>'+addAction+rwBtn(p)+'</div></td></tr>';
   }).join('')+'</tbody></table></div>';
 }
-function showOrganizerProfileForm(id){var p=id?PROFILE_ROWS.find(function(x){return x.id===id}):null;if(id&&!p)return;var el=ph('ph-editor');if(!el){var list=ph('ph-list');if(!list)return;el=document.createElement('div');el.id='ph-editor';list.parentNode.insertBefore(el,list)}var photo=p&&p.photo||'';el.innerHTML='<form class="ph-editor" id="ph-organizer-form" data-id="'+(p?p.id:'')+'"><h4>'+(p?'Edit Player Profile':'Add Player Profile')+'</h4><p class="rec">Name, gender and playing level are required. Full name, WhatsApp and photo can be skipped; the profile will be marked incomplete.</p><div class="ph-grid"><label>Display Name *<input id="pho-display" required maxlength=40 value="'+esc(p&&p.display_name||'')+'"></label><label>Gender *<select id="pho-gender" required><option value="">Select gender</option><option value="M" '+(p&&p.gender==='M'?'selected':'')+'>Man</option><option value="W" '+(p&&p.gender==='W'?'selected':'')+'>Woman</option></select></label><label>Playing Level *<select id="pho-level" required>'+[['1','Newbie'],['2','Novice'],['3','Low Intermediate'],['4','High Intermediate'],['5','Advanced'],['6','Expert'],['7','Professional']].map(function(x){return '<option value="'+x[0]+'" '+((p&&+p.level===+x[0])||(!p&&x[0]==='3')?'selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label><label>Full Name<input id="pho-full" maxlength=80 value="'+esc(p&&p.full_name||'')+'"></label><label>WhatsApp Number<input id="pho-wa" type="tel" maxlength=30 placeholder="Optional" value="'+esc(p&&p.whatsapp||'')+'"></label><label>Birthday<input id="pho-birthday" type="date" value="'+esc(p&&p.birthday||'')+'"></label><label>Profile Photo<input id="pho-photo" type="file" accept="image/*"></label></div><img id="pho-preview" class="ph-photo-preview" src="'+(photo||'')+'" style="'+(photo?'':'display:none;')+'" alt="Photo preview"><div id="pho-rw" class="ph-rw"></div><div id="pho-error" role="alert"></div><div class="ph-actions-inline"><button class="lb" type="submit">Save Profile</button><button class="lv" type="button" data-pact="cancel-form">Cancel</button></div></form>';var form=el.querySelector('form');form._photo=photo;form.querySelector('#pho-photo').addEventListener('change',function(ev){var file=ev.target.files&&ev.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){form.querySelector('#pho-error').textContent='Please choose an image file.';return}var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),sc=Math.min(1,480/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);form._photo=c.toDataURL('image/jpeg',.72);var pr=form.querySelector('#pho-preview');pr.src=form._photo;pr.style.display='block'};im.src=rd.result};rd.readAsDataURL(file)});el.scrollIntoView({behavior:'smooth',block:'nearest'});rwFill(p)}
+function showOrganizerProfileForm(id){var p=id?PROFILE_ROWS.find(function(x){return x.id===id}):null;if(id&&!p)return;var el=ph('ph-editor');if(!el){var list=ph('ph-list');if(!list)return;el=document.createElement('div');el.id='ph-editor';list.parentNode.insertBefore(el,list)}var photo=p&&p.photo||'';el.innerHTML='<form class="ph-editor" id="ph-organizer-form" data-id="'+(p?p.id:'')+'"><h4>'+(p?'Edit Player Profile':'Add Player Profile')+'</h4><p class="rec">Name, gender and playing level are required. Full name, WhatsApp and photo can be skipped; the profile will be marked incomplete.</p><div class="ph-grid"><label>Display Name *<input id="pho-display" required maxlength=40 value="'+esc(p&&p.display_name||'')+'"></label><label>Gender *<select id="pho-gender" required><option value="">Select gender</option><option value="M" '+(p&&p.gender==='M'?'selected':'')+'>Man</option><option value="W" '+(p&&p.gender==='W'?'selected':'')+'>Woman</option></select></label><label>Playing Level *<select id="pho-level" required>'+[['1','Newbie'],['2','Novice'],['3','Low Intermediate'],['4','High Intermediate'],['5','Advanced'],['6','Expert'],['7','Professional']].map(function(x){return '<option value="'+x[0]+'" '+((p&&+p.level===+x[0])||(!p&&x[0]==='3')?'selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label><label>Full Name<input id="pho-full" maxlength=80 value="'+esc(p&&p.full_name||'')+'"></label><label>WhatsApp Number<input id="pho-wa" type="tel" maxlength=30 placeholder="Optional" value="'+esc(p&&p.whatsapp||'')+'"></label><label>Birthday<input id="pho-birthday" type="date" value="'+esc(p&&p.birthday||'')+'"></label><label>Profile Photo<input id="pho-photo" type="file" accept="image/*"></label></div>'+poolRecSection(p)+'<img id="pho-preview" class="ph-photo-preview" src="'+(photo||'')+'" style="'+(photo?'':'display:none;')+'" alt="Photo preview"><div id="pho-rw" class="ph-rw"></div><div id="pho-error" role="alert"></div><div class="ph-actions-inline"><button class="lb" type="submit">Save Profile</button><button class="lv" type="button" data-pact="cancel-form">Cancel</button></div></form>';var form=el.querySelector('form');form._photo=photo;form.querySelector('#pho-photo').addEventListener('change',function(ev){var file=ev.target.files&&ev.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){form.querySelector('#pho-error').textContent='Please choose an image file.';return}var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),sc=Math.min(1,480/Math.max(im.width,im.height));c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);form._photo=c.toDataURL('image/jpeg',.72);var pr=form.querySelector('#pho-preview');pr.src=form._photo;pr.style.display='block'};im.src=rd.result};rd.readAsDataURL(file)});el.scrollIntoView({behavior:'smooth',block:'nearest'});rwFill(p)}
 
 /* v29: enroll a manually-added player in Club Rewards (organizer side, same result as the registration-link opt-in) */
 
@@ -5231,7 +5317,19 @@ function rwBtn(p){if(!LOYALTY_LOADED){if(!LOYALTY_LOADING&&USER&&cfgOk()){loadLo
 function rwEnroll(id,ty,name){return tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_enroll_player_loyalty',{m:'POST',b:{p_player_id:id,p_membership_type:ty||'pay-per-play'},tok:t})}).then(function(){S.memberTags=S.memberTags||{};S.memberTags['profile:'+id]=ty||'pay-per-play';save();LOYALTY_LOADED=false;LOYALTY_LOADING=false;loadLoyaltyAdmin();loadProfiles();var ed=ph('ph-editor');if(!ed){var l=ph('ph-list');if(!l)return;ed=document.createElement('div');ed.id='ph-editor';l.parentNode.insertBefore(ed,l)}
  ed.innerHTML='<div class="rw-success"><b>★ '+esc(name||'Player')+' is enrolled in Club Rewards</b><p class="rec">Share their personal link so they can open their Rewards card.</p><div class="ph-actions-inline"><button type="button" class="lb" data-pact="sharelink" data-id="'+esc(id)+'">Share on WhatsApp</button><button type="button" class="lv" data-pact="copylink" data-id="'+esc(id)+'">Copy Link</button><button type="button" class="lv" data-pact="cancel-form">Done</button></div></div>'}).catch(function(e){alert('Could not enroll in Rewards: '+(e.message||e)+'\nRun supabase-organizer-enroll-rewards.sql once in the Supabase SQL Editor.')})}
 function createManualProfile(){if(!USER){alert('Please sign in as an organizer first.');return}showOrganizerProfileForm(null)}
-function saveOrganizerProfile(form){var id=form.dataset.id||null,args={p_id:id,p_display_name:form.querySelector('#pho-display').value.trim(),p_gender:form.querySelector('#pho-gender').value,p_level:+form.querySelector('#pho-level').value,p_full_name:form.querySelector('#pho-full').value.trim(),p_whatsapp:form.querySelector('#pho-wa').value.trim(),p_photo:form._photo||null,p_birthday:form.querySelector('#pho-birthday').value||null};if(!args.p_display_name||!args.p_gender||!args.p_level){form.querySelector('#pho-error').textContent='Please complete the name, gender and playing level.';return}if(PROFILE_ROWS.some(function(x){return x&&x.id!==id&&playerNameKey(x.display_name)===playerNameKey(args.p_display_name)})){form.querySelector('#pho-error').textContent='That display name already exists. Please choose a different name (for example add a last initial or a number). Each player needs a unique display name.';return}var btn=form.querySelector('button[type=submit]');btn.disabled=true;form.querySelector('#pho-error').textContent='Saving…';tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player_v2',{m:'POST',b:args,tok:t})}).then(function(r){r=Array.isArray(r)?r[0]:r;var cb=document.getElementById('pho-join-rw'),join=!!(cb&&cb.checked),pid=(r&&r.id)||id,ty=(document.getElementById('pho-rw-type')||{}).value||'pay-per-play';PROFILE_ROWS=[];loadProfiles();if(join&&pid)return rwEnroll(pid,ty,args.p_display_name);var ed=ph('ph-editor');if(ed)ed.remove()}).catch(function(e){form.querySelector('#pho-error').textContent=/duplicate|unique|already/i.test(String(e&&e.message))?'That display name already exists. Please choose a different name (for example add a last initial or a number).':'Could not save profile: '+e.message;btn.disabled=false})}
+function saveOrganizerProfile(form){var id=form.dataset.id||null,rEl=form.querySelector('#pho-rating'),aEl=form.querySelector('#pho-att'),oldPr=id?PROFILE_ROWS.find(function(x){return x.id===id}):null,recEdit=null,errEl=form.querySelector('#pho-error');
+  if(id&&rEl&&aEl&&oldPr){var rv=rEl.value.trim(),av=aEl.value.trim(),nr=null,na=null,bs=profileAttendBase(oldPr);
+    if(rv!==''&&rv!==rEl.dataset.orig){var x=+rv;if(!isFinite(x)||x<RMIN||x>RMAX){errEl.textContent='Rating must be a number from 1.00 to 6.00.';return}nr=x}
+    if(av!==''&&av!==aEl.dataset.orig){var y=+av;if(!isFinite(y)||y%1!==0||y<0||y>9999){errEl.textContent='Sessions attended must be a whole number.';return}if(y<bs){errEl.textContent='Sessions attended cannot be lower than the '+bs+' saved session'+(bs===1?'':'s')+' already found for this player.';return}na=y}
+    var pe=form.querySelector('#pho-pre'),npre=null;
+    if(pe&&pe.value.trim()!==pe.dataset.orig){var L=parsePreList(pe.value);if(L===null){errEl.textContent='Earlier sessions: type numbers separated by commas, for example 0.53, 0.47.';return}if(L.length>60||L.some(function(v){return Math.abs(v)>5})){errEl.textContent='Earlier sessions: each rating change must be between −5 and +5 (at most 60 sessions).';return}npre=L}
+    var kk=npre!==null?npre.length:(oldPr?((S.p[poolRecordName(oldPr)]||{}).rh||[]).filter(function(x){return x.pre}).length:0);
+    if(na!==null&&na<bs+kk){errEl.textContent='Sessions attended must be at least '+(bs+kk)+' ('+bs+' saved + '+kk+' earlier session'+(kk===1?'':'s')+' entered above).';return}
+    if(npre!==null&&npre.length){var rn0=poolRecordName(oldPr),cur0=nr!==null?nr:(rn0&&S.p[rn0]?+S.p[rn0].r:null),an=poolAnchor(rn0,cur0,+oldPr.level),st=an-npre.reduce(function(a,x){return a+x},0),ok=st>=RMIN-1e-9&&st<=RMAX+1e-9;if(ok){var run=st;npre.forEach(function(d){run+=d;if(run<RMIN-1e-9||run>RMAX+1e-9)ok=false})}if(!ok){errEl.textContent='These changes do not fit the rating scale (1.00 to 6.00) with the rating shown. Check the current rating and the earlier session changes.';return}}
+    if(nr!==null||na!==null||npre!==null)recEdit={name:poolRecordName(oldPr),r:nr,a:na,pre:npre}}
+  var args={p_id:id,p_display_name:form.querySelector('#pho-display').value.trim(),p_gender:form.querySelector('#pho-gender').value,p_level:+form.querySelector('#pho-level').value,p_full_name:form.querySelector('#pho-full').value.trim(),p_whatsapp:form.querySelector('#pho-wa').value.trim(),p_photo:form._photo||null,p_birthday:form.querySelector('#pho-birthday').value||null};if(!args.p_display_name||!args.p_gender||!args.p_level){form.querySelector('#pho-error').textContent='Please complete the name, gender and playing level.';return}if(PROFILE_ROWS.some(function(x){return x&&x.id!==id&&playerNameKey(x.display_name)===playerNameKey(args.p_display_name)})){form.querySelector('#pho-error').textContent='That display name already exists. Please choose a different name (for example add a last initial or a number). Each player needs a unique display name.';return}var cbj=document.getElementById('pho-join-rw'),sameP=!!oldPr&&!(cbj&&cbj.checked)&&args.p_display_name===(oldPr.display_name||'')&&args.p_gender===(oldPr.gender||'')&&args.p_level===+oldPr.level&&args.p_full_name===(oldPr.full_name||'')&&args.p_whatsapp===(oldPr.whatsapp||'')&&(args.p_birthday||null)===(oldPr.birthday||null)&&(args.p_photo||null)===(oldPr.photo||null);
+  if(sameP){if(recEdit){applyPoolRecordEdits(oldPr,recEdit,oldPr.display_name)}var ed0=ph('ph-editor');if(ed0)ed0.remove();drawProfiles();return}/* nothing about the profile changed: no database call */
+  var btn=form.querySelector('button[type=submit]');btn.disabled=true;form.querySelector('#pho-error').textContent='Saving…';tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_save_player_v2',{m:'POST',b:args,tok:t})}).then(function(r){r=Array.isArray(r)?r[0]:r;if(recEdit)applyPoolRecordEdits(oldPr||r,recEdit,args.p_display_name);var cb=document.getElementById('pho-join-rw'),join=!!(cb&&cb.checked),pid=(r&&r.id)||id,ty=(document.getElementById('pho-rw-type')||{}).value||'pay-per-play';PROFILE_ROWS=[];loadProfiles();if(join&&pid)return rwEnroll(pid,ty,args.p_display_name);var ed=ph('ph-editor');if(ed)ed.remove()}).catch(function(e){form.querySelector('#pho-error').textContent=/duplicate|unique|already/i.test(String(e&&e.message))?'That display name already exists. Please choose a different name (for example add a last initial or a number).':'Could not save profile: '+e.message;btn.disabled=false})}
 function removeOrganizerProfile(id){var p=PROFILE_ROWS.find(function(x){return x.id===id});if(!p||!confirm('Remove '+(p.display_name||'this player')+' from the Player Directory?'+(Array.isArray(LOYALTY_MEMBERS)&&LOYALTY_MEMBERS.some(function(m){return m.player_profile_id===id})?' Their Club Rewards card, stamps and rewards will be deleted too.':'')+' This cannot be undone.'))return;tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_delete_player',{m:'POST',b:{p_id:id},tok:t})}).then(function(){PROFILE_ROWS=PROFILE_ROWS.filter(function(x){return x.id!==id});if(S.memberTags)delete S.memberTags['profile:'+id];save();LOYALTY_LOADED=false;LOYALTY_LOADING=false;drawProfiles()}).catch(function(e){alert('Could not remove player profile: '+e.message)})}
 function createProfileInvite(done){if(!USER){alert('Please sign in to your organizer account first.');return Promise.resolve()}try{PROFILE_INVITE=PROFILE_INVITE||localStorage.getItem('cf-profile-invite:'+USER.id)||''}catch(e){}if(PROFILE_INVITE){showProfileInvite();if(done)done();return Promise.resolve()}return tok().then(function(t){return api('/rest/v1/rpc/cf_create_profile_invite',{m:'POST',b:{},tok:t})}).then(function(r){var d=Array.isArray(r)?r[0]:r;if(!d||!d.invite_token)throw new Error('Supabase did not return a registration token.');PROFILE_INVITE=d.invite_token;try{localStorage.setItem('cf-profile-invite:'+USER.id,PROFILE_INVITE)}catch(e){}showProfileInvite();if(done)done()}).catch(function(e){alert('Could not create registration link: '+e.message)})}
 function showProfileQR(){var u=location.origin+location.pathname+'?profile='+PROFILE_INVITE;var target=ph('ph-qr');if(target)target.innerHTML=QR.svg(u,190)}
@@ -5310,9 +5408,17 @@ function tok(){
   return api('/auth/v1/token?grant_type=refresh_token',{m:'POST',b:{refresh_token:AUTHS.rt}}).then(function(j){saveSess(j,AUTHS.keep);return AUTHS.at}).catch(function(e){if(e.status===400||e.status===401||e.status===403){clearAuth();location.reload()}throw e});
 }
 function SYNCset(t){SYNC=t;var el=$('#syncst');if(el){el.textContent=t;el.setAttribute('data-state',!navigator.onLine?'offline':/conflict/i.test(t)?'conflict':/sync|saving|retry/i.test(t)?'pending':'synced')}var bar=$('#offline-indicator');if(bar){bar.textContent=!navigator.onLine?'Offline · changes saved on this device':queuedOffline()||DIRTY?'Pending sync · changes saved on this device':t;bar.hidden=!!navigator.onLine&&!queuedOffline()&&!DIRTY}}
+/* v98: ask Supabase only for the version stamp (a few bytes). The whole data row is downloaded only when it really changed. */
+function pullMeta(){return tok().then(function(t){return api('/rest/v1/cf_state?select=updated_at&user_id=eq.'+USER.id,{tok:t})}).then(function(r){return r&&r[0]?r[0].updated_at:null})}
+/* True when this device holds saved sessions the cloud copy does not have and that were not deleted/reset on purpose. */
+function localHasExtra(c){var have={},dels=cfUnion(S.dels,c.dels),rst=Math.max(S.rstAt||0,c.rstAt||0);(c.sessions||[]).forEach(function(x){have[sessKey(x)]=1});return (S.sessions||[]).some(function(x){var k=sessKey(x);return !have[k]&&dels.indexOf(k)<0&&!(rst&&(x.end||0)<=rst)})}
+var LAST_SWEEP=0;
+function sweepSoon(){if(!SWP&&Date.now()-LAST_SWEEP<1800000)return Promise.resolve();LAST_SWEEP=Date.now();return liveSweep()}
 function pull(){return tok().then(function(t){return api('/rest/v1/cf_state?select=data,updated_at&user_id=eq.'+USER.id,{tok:t})}).then(function(r){return r&&r[0]?{data:r[0].data,updated_at:r[0].updated_at}:null})}
-function schedPush(){DIRTY=true;clearTimeout(pt);pt=setTimeout(doPush,1500);SYNCset(navigator.onLine?'Saving…':'Offline · saved locally')}
+var PUSH_FIRST=0;
+function schedPush(){DIRTY=true;var now=Date.now();if(!PUSH_FIRST)PUSH_FIRST=now;clearTimeout(pt);pt=setTimeout(doPush,Math.max(0,Math.min(8000,PUSH_FIRST+30000-now)));SYNCset(navigator.onLine?'Saving…':'Offline · saved locally')}
 function doPush(force){
+  PUSH_FIRST=0;clearTimeout(pt);
   if(!USER||!cfgOk())return Promise.resolve();
   if(!navigator.onLine){DIRTY=true;SYNCset('Offline · saved locally');return Promise.resolve()}
   DIRTY=true;SYNCset('Saving…');
@@ -5331,16 +5437,19 @@ function sync(force){
   if(!USER||!cfgOk())return Promise.resolve();
   if(!navigator.onLine){SYNCset('Offline · saved locally');return Promise.resolve()}
   SYNCset('Checking sync…');
-  return pull().then(function(remote){
-    var c=remote&&remote.data,lt=S.ts||0,ct=(c&&c.ts)||0,dirty=DIRTY||queuedOffline();
-    if(c&&!dirty&&ct>lt&&!$('#dlg').open){CLOUD_AT=remote.updated_at;applyCloud(c);return}
-    if(c&&dirty)cfMergeIn(remote);
+  var cheap=(!force&&CLOUD_AT&&!DIRTY&&!queuedOffline())?pullMeta().catch(function(){return undefined}):Promise.resolve(undefined);
+  return cheap.then(function(stamp){
+    if(stamp!==undefined&&stamp===CLOUD_AT){SYNCset('Synced');return sweepSoon()}   /* nothing changed anywhere: no download */
+    return pull().then(function(remote){
+    var c=remote&&remote.data,lt=S.ts||0,ct=(c&&c.ts)||0,dirty=DIRTY||queuedOffline(),extra=!!c&&!dirty&&localHasExtra(c);
+    if(c&&!dirty&&!extra&&ct>lt&&!$('#dlg').open){CLOUD_AT=remote.updated_at;applyCloud(c);return}
+    if(c&&(dirty||extra||lt>ct))cfMergeIn(remote);   /* merge (sessions are combined), never blindly overwrite */
     else if(c&&!(ct>lt))CLOUD_AT=remote.updated_at;
     else if(!c)CLOUD_AT=null;
-    var pending=dirty||!c||lt>ct;
+    var pending=dirty||extra||!c||lt>ct;
     var done=pending?doPush():(SYNCset('Synced'),Promise.resolve());
-    return done.then(function(){if(!DIRTY&&!SYNC_CONFLICT)return liveSweep()});
-  }).catch(function(){SYNCset(navigator.onLine?'Sync failed · will retry':'Offline · saved locally')});
+    return done.then(function(){if(!DIRTY&&!SYNC_CONFLICT)return sweepSoon()});
+  })}).catch(function(){SYNCset(navigator.onLine?'Sync failed · will retry':'Offline · saved locally')});
 }
 function signOut(){
   var p=DIRTY?doPush().then(function(){return !DIRTY}):Promise.resolve(true);
@@ -5353,7 +5462,7 @@ function signOut(){
 setInterval(function(){if(!USER||!navigator.onLine)return;if(DIRTY)doPush();if(LD)doLive();if(SWP)liveSweep()},30000);
 window.addEventListener('online',function(){SYNCset('Connection restored · syncing…');sync()});
 window.addEventListener('offline',function(){SYNCset('Offline · saved locally')});
-document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
+document.addEventListener('visibilitychange',function(){if(document.hidden){if(DIRTY)doPush()}else sync()});
 
 function fld(l,id,type,ac){return '<label class="fl">'+l+'<input id="'+id+'" type="'+type+'" autocomplete="'+ac+'"'+(type==='email'?' autocapitalize="none" spellcheck="false"':'')+'></label>'}
 function authUI(){
@@ -5472,6 +5581,14 @@ var QR=(function(){
 var LD=false,lt=null,lastLive='';
 function newCode(){var a='abcdefghjkmnpqrstuvwxyz23456789',o='';try{var r=new Uint8Array(12);crypto.getRandomValues(r);for(var i=0;i<12;i++)o+=a[r[i]%a.length]}catch(e){for(var j=0;j<12;j++)o+=a[Math.floor(Math.random()*a.length)]}return o}
 function liveUrl(c){return location.origin+location.pathname+'?live='+c}
+/* v102: the Live View no longer carries every player's full photo in every update (that was about 1.3 MB per viewer per update).
+   The organizer app makes one small square thumbnail per player (once, cached here) and sends them apart (key px); viewers fetch them once. */
+var THUMB={};
+function thumbFor(n){var p=S.p[n];if(!p||!p.photo)return null;var k=p.photo.length.toString(36)+p.photo.slice(-10),t=THUMB[n];
+  if(t&&t.k===k)return t.d?t:null;
+  THUMB[n]={k:k,d:''};
+  try{var im=new Image();im.onload=function(){try{var c=document.createElement('canvas'),z=144,sq=Math.min(im.width,im.height);c.width=c.height=z;c.getContext('2d').drawImage(im,(im.width-sq)/2,(im.height-sq)*0.25,sq,sq,0,0,z,z);THUMB[n]={k:k,d:c.toDataURL('image/jpeg',.7)};if(S.sess&&S.sess.share)schedLive()}catch(e){}};im.src=p.photo}catch(e){}
+  return null}
 function liveSnap(){
   var h=S.size/2,inf=function(n){var p=S.p[n]||{};return {n:n,l:p.s||3,g:p.g||''}},tm=function(a){return a.map(inf)},
       split=function(o,pl){o.a=tm(pl.slice(0,h));o.b=tm(pl.slice(h));return o};
@@ -5483,13 +5600,16 @@ function liveSnap(){
     return o});
   var pv=lpreview(),lineup=S.lineup.map(function(m,i){if(m.mqh)return null;var o={t:m.t,g:m.grp},x=pv[i];if(m.mq)o.mq=1;if(Array.isArray(x))split(o,x);else o.need=x;return o}).filter(Boolean),
       sched=S.sched.map(function(m){return split({},m)}),pres=allNames(),gp=function(p){return p.w+p.l},lps=pstats(S.hist),lrk=function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa}},
-      board=Object.keys(S.p).filter(function(n){return gp(S.p[n])>0||pres.indexOf(n)>=0}).sort(function(a,b){return rankCmp(lrk(a),lrk(b))||a.localeCompare(b)}).slice(0,120).map(function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {n:n,g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,photo:p.photo||'',rd:sessDelta(n),pv:sessStart(n),ld:p.r-sessStart(n),mi:miStats(n),up:promo(n),x:p.g||'',h:(p.rh||[]).slice(-50).map(function(x){var o={t:x.t,sid:x.sid,b:+x.b.toFixed(3),a:+x.a.toFixed(3),d:+x.d.toFixed(3)};if(x.sn)o.sn=x.sn;if(x.res)o.res=x.res;if(x.sc)o.sc=x.sc;if(x.ty)o.ty=x.ty;if(x.tm)o.tm=x.tm;if(x.op)o.op=x.op;if(x.adj)o.adj=x.adj;return o}),hn:(p.rh||[]).length}}),
+      px={},board=Object.keys(S.p).filter(function(n){return gp(S.p[n])>0||pres.indexOf(n)>=0}).sort(function(a,b){return rankCmp(lrk(a),lrk(b))||a.localeCompare(b)}).slice(0,120).map(function(n){var p=S.p[n],q=lps[n]||{pf:0,pa:0};return {n:n,g:gp(p),w:p.w,l:p.l,r:p.r,pf:q.pf,pd:q.pf-q.pa,pk:(function(){var t=thumbFor(n);if(t){px[n]=[t.k,t.d];return t.k}return undefined})(),rd:sessDelta(n),pv:sessStart(n),ld:p.r-sessStart(n),mi:miStats(n),up:promo(n),x:p.g||'',h:(p.rh||[]).slice(-50).map(function(x){var o={t:x.t,sid:x.sid,b:+x.b.toFixed(3),a:+x.a.toFixed(3),d:+x.d.toFixed(3)};if(x.sn)o.sn=x.sn;if(x.res)o.res=x.res;if(x.sc)o.sc=x.sc;if(x.ty)o.ty=x.ty;if(x.tm)o.tm=x.tm;if(x.op)o.op=x.op;if(x.adj)o.adj=x.adj;if(x.pre)o.pre=1;return o}),hn:(p.rh||[]).length}}),
       hist=S.hist.slice(0,10).map(function(m){return {c:m.c,a:m.a,b:m.b,w:m.w,s:m.s||null,mq:m.mq?1:0}});
-  return {v:1,name:S.sess.name,size:S.size,courts:courts,lineup:lineup,sched:sched,board:board,hist:hist,hn:S.hist.length};
+  /* v98: rating history (97% of the snapshot) is kept apart in hx and sent to a viewer only when they open that player */
+  var hx={};board.forEach(function(x){hx[x.n]=x.h;delete x.h});
+  var mip=null;try{mip=mipSnap(mipCompute())}catch(e){}
+  return {v:1,name:S.sess.name,size:S.size,courts:courts,lineup:lineup,sched:sched,board:board,hx:hx,px:px,hist:hist,hn:S.hist.length,mip:mip};
 }
 var LQ=Promise.resolve(),SWP=false;try{SWP=localStorage.getItem('cf-sweep')==='1'}catch(e){}
 function lq(fn){LQ=LQ.then(fn,fn);return LQ}
-function schedLive(){LD=true;clearTimeout(lt);lt=setTimeout(function(){doLive()},2000)}
+function schedLive(){LD=true;clearTimeout(lt);lt=setTimeout(function(){doLive()},4000)}
 function livePut(code,snap,t){return api('/rest/v1/cf_live?on_conflict=code',{m:'POST',tok:t,h:{Prefer:'resolution=merge-duplicates,return=minimal'},b:{code:code,user_id:USER.id,data:snap}})}
 function liveStart(code){
   var snap=liveSnap();
@@ -5577,7 +5697,7 @@ function liveInit(){
       bo+='<div class="podium">'+podiumOrder.map(function(p){var ix=rows.indexOf(p),k=rk[ix],cl=k.r===1?'first':k.r===2?'second':'third',symbol=k.r===1?'🏆':k.r===2?'🥈':'🥉',place=k.r===1?'1st place':k.r===2?'2nd place':'3rd place';return '<article class="podium-card '+cl+'"><div class="podium-rank" aria-label="'+place+'" title="'+place+'"><span aria-hidden="true">'+symbol+'</span></div>'+playerAvatar(p.n,p.photo||'')+'<div class="pname">'+esc(p.n)+'</div><div class="pstars">'+starsH(lvl(p))+'</div><div class="pbadge">'+(unbeaten(p)?'Unbeaten':'Top '+k.r)+'</div><div class="pmetrics">'+p.g+' Games · '+p.w+' Won · '+p.l+' Lost</div></article>'}).join('')+'</div>';
       if(rest.length)bo+='<div class="tbw rest-board"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+rest.map(function(p,i){var k=rk[i+3];return '<tr'+(p.g?'':' class="unr"')+'><td>'+(k.tie?'T'+k.r:k.r)+'</td><td>'+playerAvatar(p.n,p.photo||'')+esc(p.n)+' '+starsH(lvl(p))+(unbeaten(p)?' <small class="tie ub">Unbeaten</small>':'')+'</td><td>'+p.g+'</td><td class="w">'+p.w+'</td><td class="l">'+p.l+'</td></tr>'}).join('')+'</tbody></table></div>';
       $('#board').innerHTML=lbHead+bo}
-    $('#ratings').innerHTML=vRatings(d.board||[],mv);
+    $('#ratings').innerHTML=vRatings(d.board||[],mv,d,draw);
     var hs=d.hist||[];
     $('#hist').innerHTML='<h2>History</h2>'+(hs.length?'<ul class="ml">'+hs.map(function(m,i){return mcard(m,i,d.hn-i)}).join('')+'</ul>':'<p class="empty-q">Finished matches and their scores appear here.</p>');
     tabsH();vtick();
@@ -5587,17 +5707,32 @@ function liveInit(){
     if(upd){var sec=Math.max(0,Math.round((Date.now()-upd)/1000));$('#vupd').textContent='Updated '+(sec<60?sec+' s':Math.floor(sec/60)+' min')+' ago'}
     document.querySelectorAll('.vtm').forEach(function(el){var r=Math.ceil((+el.dataset.end-Date.now())/1000);el.textContent=r>0?Math.floor(r/60)+':'+('0'+r%60).slice(-2):'Time’s up'});
   }
+  /* v98: ask for the snapshot only if it changed since the last one (get_live_v2); older databases fall back to get_live */
+  /* v102: player photos arrive separately (get_live_px), once per viewer, and are cached for the session */
+  var PX={},PXL=0,PXOFF=false,PXB=0,PXK='cf-px-'+LIVE;
+  try{PX=JSON.parse(sessionStorage.getItem(PXK)||'{}')||{}}catch(e){PX={}}
+  function pxFromData(){if(D&&D.px){Object.keys(D.px).forEach(function(n){var a=D.px[n];if(a&&a.length>1)PX[n]={k:a[0],d:a[1]}});delete D.px}}
+  function pxHydrate(){((D&&D.board)||[]).forEach(function(x){var c=x.pk&&PX[x.n];if(c&&c.k===x.pk)x.photo=c.d})}
+  function pxMissing(){return ((D&&D.board)||[]).some(function(x){return x.pk&&!(PX[x.n]&&PX[x.n].k===x.pk)})}
+  function pxFetch(){if(PXL||PXOFF||Date.now()<PXB||!pxMissing())return;PXL=1;
+    var have=((D&&D.board)||[]).filter(function(x){return x.pk&&PX[x.n]&&PX[x.n].k===x.pk}).map(function(x){return x.n});
+    api('/rest/v1/rpc/get_live_px',{m:'POST',b:{p_code:LIVE,p_have:have}}).then(function(m){PXL=0;if(!m||typeof m!=='object')return;
+      Object.keys(m).forEach(function(n){var a=m[n];if(a&&a.length>1)PX[n]={k:a[0],d:a[1]}});
+      try{sessionStorage.setItem(PXK,JSON.stringify(PX))}catch(e){}
+      pxHydrate();if(pxMissing())PXB=Date.now()+30000;draw()}).catch(function(){PXL=0;PXOFF=true})}
+  var V2=true,SINCE=null;
   function load(){
-    api('/rest/v1/rpc/get_live',{m:'POST',b:{p_code:LIVE}}).then(function(r){
+    (V2?api('/rest/v1/rpc/get_live_v2',{m:'POST',b:{p_code:LIVE,p_since:SINCE}}):api('/rest/v1/rpc/get_live',{m:'POST',b:{p_code:LIVE}})).then(function(r){
       if(!r){L.innerHTML='<div class="vgone"><h2>Live Session Ended</h2><p class="lbn">This live session has ended, or the link isn’t valid. Ask the organizer for a new link.</p></div>';clearInterval(iv);clearInterval(tv);return}
+      if(r.same&&D){err='';$('#vmsg').textContent='';vtick();return}
       if(!r.data){L.innerHTML='<div class="vgone"><h2>Live Session Ended</h2><p class="lbn">This live session has ended, or the link isn’t valid. Ask the organizer for a new link.</p></div>';clearInterval(iv);clearInterval(tv);return}
-      D=r.data;upd=Date.parse(r.updated_at)||Date.now();err='';draw();
-    }).catch(function(){err=(navigator.onLine?'Can’t reach the server. Retrying…':'You’re offline.')+(D?' What you see may be out of date.':'');if(D)draw();else $('#vupd').textContent=err});
+      D=r.data;SINCE=r.updated_at||null;upd=Date.parse(r.updated_at)||Date.now();err='';pxFromData();pxHydrate();draw();pxFetch();
+    }).catch(function(e){if(V2&&e&&(e.status===404||/get_live_v2/i.test(String(e.message||'')))){V2=false;SINCE=null;load();return}err=(navigator.onLine?'Can’t reach the server. Retrying…':'You’re offline.')+(D?' What you see may be out of date.':'');if(D)draw();else $('#vupd').textContent=err});
   }
   document.addEventListener('click',function(e){var vr=e.target.closest('[data-vr]');if(vr){VR=vr.dataset.vr;draw();window.scrollTo(0,0);return}if(e.target.closest('[data-vrb]')){VR='';draw();return}var q=e.target.closest('[data-lb]');if(q){lb=q.dataset.lb;draw();return}var mq=e.target.closest('[data-mv]');if(mq){mv=mq.dataset.mv==='a'?'a':'s';draw();return}var b=e.target.closest('[data-lv]');if(!b)return;tab=b.dataset.lv;tabsH()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
   window.addEventListener('online',load);
-  var iv=setInterval(load,10000),tv=setInterval(function(){if(D)vtick()},1000);load();
+  var iv=setInterval(function(){if(!document.hidden)load()},10000),tv=setInterval(function(){if(D)vtick()},1000);load();
 }
 (function(){
   var H={};

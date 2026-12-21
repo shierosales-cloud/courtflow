@@ -2,7 +2,7 @@
  * Never resolve respondWith() with undefined: Safari requires a Response.
  */
 'use strict';
-var CACHE_NAME = 'courtflow-v144-attendance-v97';
+var CACHE_NAME = 'courtflow-v149-live-photos-v102';
 var CORE_FILES = [
   './',
   'index.html',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(request.url); } catch (_) { return; }
   // Let the browser handle cross-origin requests normally. CourtFlow's
-  // offline assets are all served from the same Netlify origin.
+  // offline assets are all served from the same origin.
   if (url.origin !== self.location.origin) return;
 
   event.respondWith((async function () {
