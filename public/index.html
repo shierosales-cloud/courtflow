@@ -5732,7 +5732,7 @@ function liveInit(){
   document.addEventListener('click',function(e){var vr=e.target.closest('[data-vr]');if(vr){VR=vr.dataset.vr;draw();window.scrollTo(0,0);return}if(e.target.closest('[data-vrb]')){VR='';draw();return}var q=e.target.closest('[data-lb]');if(q){lb=q.dataset.lb;draw();return}var mq=e.target.closest('[data-mv]');if(mq){mv=mq.dataset.mv==='a'?'a':'s';draw();return}var b=e.target.closest('[data-lv]');if(!b)return;tab=b.dataset.lv;tabsH()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
   window.addEventListener('online',load);
-  var iv=setInterval(function(){if(!document.hidden)load()},10000),tv=setInterval(function(){if(D)vtick()},1000);load();
+  var iv=setInterval(function(){if(!document.hidden)load()},20000),tv=setInterval(function(){if(D)vtick()},1000);load();
 }
 (function(){
   var H={};
