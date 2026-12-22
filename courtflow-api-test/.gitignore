@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.cloudflare/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.log
+.DS_Store
+# Local migration backups and validation artifacts
+converted_backup.sql
+recovered_schema.sql
+recovered_d1_schema_candidate.sql
+function_definitions_audit.txt
+pre-implementation-backup/

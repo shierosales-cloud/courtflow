@@ -1,0 +1,17 @@
+{
+    "$schema":  "node_modules/wrangler/config-schema.json",
+    "name":  "courtflow-api-d1",
+    "main":  "src/index.ts",
+    "compatibility_date":  "2026-12-17",
+    "d1_databases":  [
+                         {
+                             "binding":  "DB",
+                             "database_name":  "courtflow-db",
+                             "database_id":  "471ba258-b6b2-44e8-b865-9799dae7c90e",
+                             "migrations_dir":  "migrations"
+                         }
+                     ],
+    "observability":  {
+                          "enabled":  false
+                      }
+}

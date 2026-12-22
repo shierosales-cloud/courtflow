@@ -2,7 +2,7 @@
  * Never resolve respondWith() with undefined: Safari requires a Response.
  */
 'use strict';
-var CACHE_NAME = 'courtflow-v149-live-photos-v102';
+var CACHE_NAME = 'courtflow-v152-d1-firebase-production';
 var CORE_FILES = [
   './',
   'index.html',
@@ -56,6 +56,9 @@ self.addEventListener('fetch', function (event) {
   // Let the browser handle cross-origin requests normally. CourtFlow's
   // offline assets are all served from the same origin.
   if (url.origin !== self.location.origin) return;
+  // Never put authenticated API traffic or public object responses into
+  // the application-shell cache, including future same-origin API routes.
+  if (/^\/(?:auth|rest|storage)\/v1(?:\/|$)/.test(url.pathname) || url.pathname === '/health') return;
 
   event.respondWith((async function () {
     var cache = null;
@@ -66,6 +69,19 @@ self.addEventListener('fetch', function (event) {
       cached = await cache.match(request, { ignoreSearch: true });
     } catch (cacheReadError) {
       console.warn('[CourtFlow SW] Cache read failed', cacheReadError);
+    }
+
+    // Use the latest HTML while online; the cached shell stays available offline.
+    if (request.mode === 'navigate' && /(?:\/|\/index\.html)$/.test(url.pathname)) {
+      try {
+        var shell = await fetch(request, { cache: 'no-cache' });
+        if (shell && shell.ok) {
+          if (cache) { try { await cache.put('index.html', shell.clone()); } catch (_) {} }
+          return shell;
+        }
+        if (shell && shell.status < 500) return shell;
+      } catch (_) {}
+      if (cache) { try { var offlineShell = await cache.match('index.html'); if (offlineShell) return offlineShell; } catch (_) {} }
     }
 
     // Cache-first keeps previously downloaded model/runtime files available

@@ -1,0 +1,1 @@
+﻿{"$schema":"node_modules/wrangler/config-schema.json","name":"courtflow-api-test","main":"src/index.ts","compatibility_date":"2026-12-17","d1_databases":[{"binding":"DB","database_name":"courtflow-test-db","database_id":"fde27c06-ab03-4043-91fa-37be60747697","migrations_dir":"migrations"}]}

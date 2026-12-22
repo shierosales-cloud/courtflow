@@ -1,0 +1,1 @@
+ALTER TABLE cf_accounts ADD COLUMN auth_valid_after INTEGER NOT NULL DEFAULT 0 CHECK(auth_valid_after >= 0);

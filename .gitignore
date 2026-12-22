@@ -1,2 +1,7 @@
 # Local Netlify folder
 .netlify
+
+.wrangler/
+
+courtflow-backup/
+supabase/.temp/
