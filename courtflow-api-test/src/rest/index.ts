@@ -28,6 +28,7 @@ const MAX_BODY_BYTES = 1950000;
 
 const supportedPaths = new Set([
   "/rest/v1/cf_state",
+  "/rest/v1/cf_state_photos",
   "/rest/v1/cf_live",
   "/rest/v1/cf_player_profiles",
 ]);
@@ -104,15 +105,12 @@ function liveCode(value: unknown): string {
   return value;
 }
 
-async function readPayload(
-  request: Request,
-  env: FirebaseEnv,
-): Promise<Payload> {
+async function readBody(request: Request, limit: number): Promise<string> {
   const declared = Number(
     request.headers.get("Content-Length") ?? 0,
   );
 
-  if (declared > MAX_BODY_BYTES) {
+  if (declared > limit) {
     throw new AuthError(413, "Application data is too large");
   }
 
@@ -133,7 +131,7 @@ async function readPayload(
 
     size += chunk.value.byteLength;
 
-    if (size > MAX_BODY_BYTES) {
+    if (size > limit) {
       await reader.cancel();
 
       throw new AuthError(413, "Application data is too large");
@@ -156,8 +154,11 @@ async function readPayload(
     throw new AuthError(400, "Invalid request encoding");
   }
 
-  const raw = parts.join("");
+  return parts.join("");
+}
 
+async function readPayload(request: Request,env: FirebaseEnv): Promise<Payload> {
+  const raw = await readBody(request, MAX_BODY_BYTES);
   const info = await env.DB.prepare(
     `SELECT
        CASE WHEN json_valid(?1)
@@ -213,6 +214,108 @@ function emptyResponse(json: JsonResponse): Response {
   });
 }
 
+type PhotoPlayer = Record<string, unknown>;
+const PHOTO_REF = /^[a-f0-9]{64}$/;
+const PHOTO_DATA = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const PHOTO_MAX = 700000;
+const PHOTO_OWNER_MAX = 50 * 1024 * 1024;
+const PHOTO_TOTAL_MAX = 150 * 1024 * 1024;
+
+function photoPlayers(state: unknown): PhotoPlayer[] {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return [];
+  const players = (state as Record<string, unknown>).p;
+  if (!players || typeof players !== "object" || Array.isArray(players)) return [];
+  return Object.values(players).filter(
+    (p): p is PhotoPlayer => !!p && typeof p === "object" && !Array.isArray(p),
+  );
+}
+
+export function collectPhotoRefs(state: unknown): string[] {
+  const refs = new Set<string>();
+  for (const p of photoPlayers(state)) {
+    if (!Object.prototype.hasOwnProperty.call(p, "cfPhotoRef")) continue;
+    const ref = p.cfPhotoRef;
+    if (typeof ref !== "string" || !PHOTO_REF.test(ref) || p.photo != null) {
+      throw new AuthError(400, "Invalid state photo reference");
+    }
+    refs.add(ref);
+  }
+  return [...refs];
+}
+
+async function checkPhotoRefs(env: FirebaseEnv,uid: string,raw: string): Promise<void> {
+  // Escaped JSON keys must also be checked, so use the parsed request instead of a substring test.
+  const payload = JSON.parse(raw) as {data: unknown};
+  const refs = collectPhotoRefs(payload.data);
+  if (!refs.length) return;
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM cf_state_photos WHERE owner_id=?1 AND ref IN (SELECT value FROM json_each(?2))",
+  ).bind(uid,JSON.stringify(refs)).first<{n: number}>();
+  if (row?.n !== refs.length) throw new AuthError(409,"State photo reference missing");
+}
+
+async function expandStatePhotos(env: FirebaseEnv,uid: string,raw: string): Promise<string> {
+  const state: unknown = JSON.parse(raw);
+  const refs = collectPhotoRefs(state);
+  if (!refs.length) return raw;
+  const rows = await env.DB.prepare(
+    "SELECT ref,photo FROM cf_state_photos WHERE owner_id=?1 AND ref IN (SELECT value FROM json_each(?2))",
+  ).bind(uid,JSON.stringify(refs)).all<{ref: string; photo: string}>();
+  const photos = new Map(rows.results.map(r => [r.ref,r.photo]));
+  if (photos.size !== refs.length) throw new AuthError(503,"State photos unavailable");
+  for (const p of photoPlayers(state)) {
+    if (typeof p.cfPhotoRef !== "string") continue;
+    p.photo = photos.get(p.cfPhotoRef);
+    delete p.cfPhotoRef;
+  }
+  return JSON.stringify(state);
+}
+
+async function statePhotosEndpoint(
+  request: Request,env: FirebaseEnv,url: URL,uid: string,json: JsonResponse,
+): Promise<Response> {
+  if (request.method === "GET") {
+    checkParams(url,["ref"]);
+    const ref = url.searchParams.get("ref") ?? "";
+    if (!PHOTO_REF.test(ref)) throw new AuthError(400,"Invalid photo reference");
+    const row = await env.DB.prepare("SELECT photo FROM cf_state_photos WHERE owner_id=?1 AND ref=?2")
+      .bind(uid,ref).first<{photo: string}>();
+    if (!row) throw new AuthError(404,"State photo not found");
+    return json({ref,photo:row.photo});
+  }
+  if (request.method !== "POST") throw new AuthError(405,"Method not allowed");
+  checkParams(url,[]);
+  let input: {ref?: unknown;photo?: unknown};
+  try { input = JSON.parse(await readBody(request, PHOTO_MAX + 1000)); }
+  catch (e) { if (e instanceof AuthError) throw e; throw new AuthError(400,"Invalid photo request"); }
+  if (!input || typeof input !== "object") throw new AuthError(400,"Invalid photo request");
+  const {ref,photo}=input;
+  if (typeof ref !== "string" || !PHOTO_REF.test(ref) || typeof photo !== "string" ||
+      photo.length > PHOTO_MAX || !PHOTO_DATA.test(photo)) {
+    throw new AuthError(400,"Invalid state photo");
+  }
+  const bytes = new TextEncoder().encode(photo);
+  const digest = await crypto.subtle.digest("SHA-256",bytes);
+  const actual = Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  if (actual !== ref) throw new AuthError(400,"Photo checksum mismatch");
+  // Content-addressed, immutable and owner scoped. Concurrent duplicate uploads are harmless.
+  const existing = await env.DB.prepare("SELECT 1 AS ok FROM cf_state_photos WHERE owner_id=?1 AND ref=?2")
+    .bind(uid,ref).first<{ok: number}>();
+  if (existing) return json({ref});
+  const row = await env.DB.prepare(
+    `INSERT INTO cf_state_photos(owner_id,ref,photo,byte_length)
+      SELECT ?1,?2,?3,?4
+      WHERE (SELECT COALESCE(SUM(byte_length),0) FROM cf_state_photos WHERE owner_id=?1)+?4<=?5
+        AND (SELECT COALESCE(SUM(byte_length),0) FROM cf_state_photos)+?4<=?6
+      ON CONFLICT(owner_id,ref) DO NOTHING RETURNING ref`,
+  ).bind(uid,ref,photo,bytes.byteLength,PHOTO_OWNER_MAX,PHOTO_TOTAL_MAX).first<{ref: string}>();
+  if (row) return json(row,201);
+  const raced = await env.DB.prepare("SELECT 1 AS ok FROM cf_state_photos WHERE owner_id=?1 AND ref=?2")
+    .bind(uid,ref).first<{ok: number}>();
+  if (raced) return json({ref});
+  throw new AuthError(507,"State photo storage limit reached");
+}
+
 async function stateEndpoint(
   request: Request,
   env: FirebaseEnv,
@@ -223,7 +326,9 @@ async function stateEndpoint(
   const method = request.method;
 
   if (method === "GET") {
-    checkParams(url, ["select", "user_id"]);
+    checkParams(url, ["select", "user_id", "photo_refs"]);
+    const compact = url.searchParams.get("photo_refs");
+    if (compact !== null && compact !== "1") throw new AuthError(400,"Invalid photo mode");
 
     if (!sameOwner(url, uid)) {
       return json([]);
@@ -252,8 +357,9 @@ async function stateEndpoint(
         return json([]);
       }
 
+      const data = compact === "1" ? row.data : await expandStatePhotos(env,uid,row.data);
       return rawJson(
-        `[{"data":${row.data},"updated_at":${JSON.stringify(row.updated_at)}}]`,
+        `[{"data":${data},"updated_at":${JSON.stringify(row.updated_at)}}]`,
         json,
       );
     }
@@ -281,7 +387,7 @@ async function stateEndpoint(
     }
 
     const updatedAt = timestamp(payload.updatedAt);
-
+    await checkPhotoRefs(env,uid,payload.raw);
     const row = await env.DB.prepare(
       `INSERT INTO cf_state (user_id, data, updated_at)
        VALUES (?1, json_extract(?2, '$.data'), ?3)
@@ -327,7 +433,7 @@ async function stateEndpoint(
     }
 
     const updatedAt = timestamp(payload.updatedAt);
-
+    await checkPhotoRefs(env,uid,payload.raw);
     const row = await env.DB.prepare(
       `UPDATE cf_state
        SET data = json_extract(?1, '$.data'),
@@ -519,6 +625,9 @@ export async function handleRest(
           account.id,
           json,
         );
+
+      case "/rest/v1/cf_state_photos":
+        return await statePhotosEndpoint(request,env,url,account.id,json);
 
       case "/rest/v1/cf_live":
         return await liveEndpoint(

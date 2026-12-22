@@ -2563,11 +2563,75 @@ function cfMergeIn(rm){
     try{render()}catch(e){}}
   return changed}
 /* compare-and-set write: succeeds only if the cloud row is still the version this device last saw */
-function cfWrite(t,data,seen){
+/* State photo transport: cloud snapshots contain only owner-scoped immutable references.
+   In-memory S, localStorage and IndexedDB always keep full photos for offline use.
+   A missing photo aborts restore rather than silently losing the player's picture. */
+var CFPHOTO_DIGESTS=new Map(),CFPHOTO_KNOWN=new Map();
+function cfPhotoEligible(p){return typeof p==='string'&&p.length>=1024&&p.length<=700000&&/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(p)}
+async function cfPhotoDigest(photo){
+  if(CFPHOTO_DIGESTS.has(photo))return CFPHOTO_DIGESTS.get(photo);
+  var digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(photo));
+  var ref=Array.from(new Uint8Array(digest),function(b){return b.toString(16).padStart(2,'0')}).join('');
+  if(CFPHOTO_DIGESTS.size>=512)CFPHOTO_DIGESTS.clear();
+  CFPHOTO_DIGESTS.set(photo,ref);return ref
+}
+function cfPhotoCanHash(){return typeof crypto!=='undefined'&&!!crypto.subtle&&typeof TextEncoder!=='undefined'}
+function cfPhotoPlayers(state){return Object.values(state&&state.p||{}).filter(function(p){return p&&typeof p==='object'&&!Array.isArray(p)})}
+async function cfPhotoPrepare(data,t){
+  if(!cfPhotoCanHash())return data;
+  var players=cfPhotoPlayers(data).filter(function(p){return cfPhotoEligible(p.photo)});
+  // Only mutate the detached cloud snapshot. Never change the local/recovery snapshot.
+  for(var i=0;i<players.length;i+=3){
+    await Promise.all(players.slice(i,i+3).map(async function(p){
+      var photo=p.photo,ref=await cfPhotoDigest(photo);
+      if(CFPHOTO_KNOWN.get(ref)!==photo){
+        try{
+          var r=await api('/rest/v1/cf_state_photos',{m:'POST',tok:t,b:{ref:ref,photo:photo}});
+          if(!r||r.ref!==ref)throw new Error('Photo reference was not confirmed');
+        }catch(e){
+          // A full photo remains a safe fallback when the archive is at capacity or the
+          // older backend is still running. Other failures leave the snapshot queued.
+          if(e.status===507||e.status===413||e.status===404)return;
+          throw e
+        }
+        CFPHOTO_KNOWN.set(ref,photo);
+      }
+      p.cfPhotoRef=ref;delete p.photo
+    }))
+  }
+  return data
+}
+async function cfPhotoRestore(state,t){
+  var players=cfPhotoPlayers(state).filter(function(p){return Object.prototype.hasOwnProperty.call(p,'cfPhotoRef')});
+  if(!players.length)return state;
+  var refs=new Set(players.map(function(p){if(typeof p.cfPhotoRef!=='string'||!(/^[a-f0-9]{64}$/).test(p.cfPhotoRef))throw new Error('Invalid photo reference');return p.cfPhotoRef}));
+  // On reload, reuse exact content from this account's full offline snapshot.
+  if(cfPhotoCanHash()){
+    var locals=cfPhotoPlayers(S).filter(function(p){return cfPhotoEligible(p.photo)});
+    for(var i=0;i<locals.length;i+=8)await Promise.all(locals.slice(i,i+8).map(async function(p){
+      var ref=await cfPhotoDigest(p.photo);if(refs.has(ref))CFPHOTO_KNOWN.set(ref,p.photo)
+    }))
+  }
+  var missing=Array.from(refs).filter(function(ref){return !CFPHOTO_KNOWN.has(ref)});
+  for(var j=0;j<missing.length;j+=3)await Promise.all(missing.slice(j,j+3).map(async function(ref){
+    var r=await api('/rest/v1/cf_state_photos?ref='+encodeURIComponent(ref),{tok:t});
+    if(!r||r.ref!==ref||!cfPhotoEligible(r.photo))throw new Error('State photo unavailable');
+    if(cfPhotoCanHash()&&await cfPhotoDigest(r.photo)!==ref)throw new Error('State photo checksum mismatch');
+    CFPHOTO_KNOWN.set(ref,r.photo)
+  }));
+  players.forEach(function(p){
+    var photo=CFPHOTO_KNOWN.get(p.cfPhotoRef);
+    if(!photo)throw new Error('State photo unavailable');
+    p.photo=photo;delete p.cfPhotoRef
+  });
+  return state
+}
+async function cfWrite(t,data,seen){
+  data=await cfPhotoPrepare(data,t);
   var at=new Date().toISOString(),req=seen
     ?api('/rest/v1/cf_state?user_id=eq.'+USER.id+'&updated_at=eq.'+encodeURIComponent(seen)+'&select=updated_at',{m:'PATCH',tok:t,h:{Prefer:'return=representation'},b:{data:data,updated_at:at}})
     :api('/rest/v1/cf_state?on_conflict=user_id&select=updated_at',{m:'POST',tok:t,h:{Prefer:'resolution=ignore-duplicates,return=representation'},b:{user_id:USER.id,data:data,updated_at:at}});
-  return req.then(function(r){if(Array.isArray(r)&&r.length){CLOUD_AT=r[0].updated_at||at;return true}return false})}
+  return req.then(function(r){if(Array.isArray(r)&&r.length){CLOUD_AT=r[0].updated_at||at;return true}return false}).catch(function(e){if(e.status===409)CFPHOTO_KNOWN.clear();throw e})}
 function save(){
   if(!USER)return;
   var g=sig();
@@ -5427,7 +5491,7 @@ function pullMeta(){return tok().then(function(t){return api('/rest/v1/cf_state?
 function localHasExtra(c){var have={},dels=cfUnion(S.dels,c.dels),rst=Math.max(S.rstAt||0,c.rstAt||0);(c.sessions||[]).forEach(function(x){have[sessKey(x)]=1});return (S.sessions||[]).some(function(x){var k=sessKey(x);return !have[k]&&dels.indexOf(k)<0&&!(rst&&(x.end||0)<=rst)})}
 var LAST_SWEEP=0;
 function sweepSoon(){if(!SWP&&Date.now()-LAST_SWEEP<1800000)return Promise.resolve();LAST_SWEEP=Date.now();return liveSweep()}
-function pull(){return tok().then(function(t){return api('/rest/v1/cf_state?select=data,updated_at&user_id=eq.'+USER.id,{tok:t})}).then(function(r){return r&&r[0]?{data:r[0].data,updated_at:r[0].updated_at}:null})}
+function pull(){return tok().then(async function(t){var path='/rest/v1/cf_state?select=data,updated_at&user_id=eq.'+USER.id,r;try{r=await api(path+'&photo_refs=1',{tok:t})}catch(e){if(e.status!==400)throw e;r=await api(path,{tok:t})}if(!r||!r[0])return null;return {data:await cfPhotoRestore(r[0].data,t),updated_at:r[0].updated_at}})}
 var PUSH_FIRST=0;
 function schedPush(){DIRTY=true;var now=Date.now();if(!PUSH_FIRST)PUSH_FIRST=now;clearTimeout(pt);pt=setTimeout(doPush,Math.max(0,Math.min(8000,PUSH_FIRST+30000-now)));SYNCset(navigator.onLine?'Saving…':'Offline · saved locally')}
 function doPush(force){
