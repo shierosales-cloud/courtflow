@@ -3835,15 +3835,27 @@ function analyticsHTML(){
     '<p class="analytics-note">Attendance counts only players who completed at least one match in a session. Players who were added, activated or waiting but never finished a match are not counted. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
 }
 function recoveredSessionDetails(x,k){
-  var text=function(v){return esc(String(v==null?'':v))};
-  var rate=function(v){return typeof v==='number'&&isFinite(v)?v.toFixed(2):'—'};
-  var players=x.p||[],aw=x.recoveredAwards||{};
+
+  var text=function(v){
+    return esc(String(v==null?'':v))
+  };
+
+  var rate=function(v){
+    return typeof v==='number'&&isFinite(v)?v.toFixed(2):'—'
+  };
+
+  var unplayed=x.recoveredRosterOnly||[];
+  var players=(x.p||[]).concat(unplayed);
+  var aw=x.recoveredAwards||{};
 
   var table=function(g,title){
+
+    var rankKey=g==='ALL'?'overallRank':'genderRank';
+
     var rows=players.filter(function(p){
-      return p.gender===g
+      return g==='ALL'||p.gender===g
     }).slice().sort(function(a,b){
-      return a.genderRank-b.genderRank
+      return a[rankKey]-b[rankKey]
     });
 
     if(!rows.length)return '';
@@ -3852,20 +3864,59 @@ function recoveredSessionDetails(x,k){
 
       var name=text(p.n);
 
-      if(p.originalName&&p.originalName!==p.n)
+      if(p.originalName&&p.originalName!==p.n){
         name+=' <small class="rec">('+text(p.originalName)+')</small>';
+      }
 
-      return '<tr><td>'+text(p.genderRank)+'</td><td>'+name+'</td><td>'+text(p.w+p.l)+'</td><td>'+text(p.w)+'</td><td>'+text(p.l)+'</td><td>'+rate(p.oldR)+'</td><td>'+rate(p.r)+'</td></tr>';
+      var finalRating=rate(p.r);
+
+      if(p.ratingStatus==='estimated'){
+        finalRating+=' <small class="rec">(est.)</small>';
+      }
+
+      if(p.ratingStatus==='default'){
+        finalRating+=' <small class="rec">(default)</small>';
+      }
+
+      if(p.ratingStatus==='unplayed'){
+        finalRating='—';
+        name+=' <small class="rec">(Did not play)</small>';
+      }
+
+      return '<tr><td>'+text(p[rankKey])+'</td><td>'+name+'</td><td>'+text(p.w+p.l)+'</td><td>'+text(p.w)+'</td><td>'+text(p.l)+'</td><td>'+rate(p.oldR)+'</td><td>'+finalRating+'</td></tr>';
 
     }).join('')+'</tbody></table></div>';
   };
 
+  var hasOverall=players.length>0&&players.every(function(p){
+    return Number.isSafeInteger(p.overallRank)&&p.overallRank>0
+  });
+
+  var awards='<p class="rec"><b>Men’s MVP:</b> '+text(aw.mensMvp)+' · <b>Women’s MVP:</b> '+text(aw.womensMvp);
+
+  if(aw.mostImproved&&aw.mostImproved!=='Not documented'){
+    awards+=' · <b>Most Improved:</b> '+text(aw.mostImproved);
+  }
+
+  if(aw.mostImprovedOverall){
+    awards+=' · <b>Most Improved Overall:</b> '+text(aw.mostImprovedOverall);
+  }
+
+  awards+='</p>';
+
+  var ratingNote=players.some(function(p){
+    return p.ratingStatus==='estimated'||p.ratingStatus==='default'
+  })?'<p class="rec">Estimated ratings are reconstructed from available results. Default ratings were retained where final ratings are unknown.</p>':'';
+
   return '<details data-k="'+text(x.start)+'"'+(opened[x.start]?' open':'')+'><summary><b>'+text(x.name)+'</b> · '+text(fd(x.start))+' · Recovered</summary>'+
-    '<div class="sm"><div><b>'+text(x.recoveredMatchCount)+'</b><span>Matches (recovered)</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div></div>'+
+    '<div class="sm"><div><b>'+text(x.recoveredMatchCount)+'</b><span>Matches (recovered)</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players who played</span></div></div>'+
     '<p class="rec">Recovered from original standings and ratings. Individual match scores, pairings and waiting times are unavailable. Session times are approximate.</p>'+
-    '<p class="rec"><b>Men’s MVP:</b> '+text(aw.mensMvp)+' · <b>Women’s MVP:</b> '+text(aw.womensMvp)+' · <b>Most Improved:</b> '+text(aw.mostImproved)+'</p>'+
+    (unplayed.length?'<p class="rec">'+unplayed.length+' listed player(s) completed zero matches and are excluded from attendance.</p>':'')+
+    awards+
+    (hasOverall?table('ALL','Overall Leaderboard &amp; Ratings'):'')+
     table('W','Women’s Leaderboard &amp; Ratings')+
     table('M','Men’s Leaderboard &amp; Ratings')+
+    ratingNote+
     '<p class="rec">These are historical session ratings, not current player ratings.</p>'+
     '<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>';
 }
