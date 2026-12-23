@@ -4211,7 +4211,62 @@ function mipTimeline(){var set={};(S.sessions||[]).forEach(function(ss){if(ss&&t
   Object.keys(S.p||{}).forEach(function(n){(S.p[n].rh||[]).forEach(function(x){if(x&&typeof x.sid==='number'&&x.sid>0&&!x.adj&&!x.pre)set[x.sid]=1})});
   if(S.sess&&typeof S.sess.start==='number')set[S.sess.start]=1;
   return Object.keys(set).map(Number).sort(function(a,b){return a-b})}
-function mipAgg(n,sid){var g=0,d=0;((S.p[n]&&S.p[n].rh)||[]).forEach(function(x){if(x&&x.sid===sid&&!x.adj&&!x.pre){g++;d+=+x.d||0}});return {g:g,d:d}}
+function mipRecoveredRow(n,sid){
+
+  var p=S.p[n]||{};
+
+  var ss=(S.sessions||[]).find(function(x){
+    return x&&x.start===sid&&x.reconstructed===true
+  });
+
+  if(!ss)return null;
+
+  var rows=(ss.p||[]).filter(function(e){
+    return e&&(
+      (p.profileId&&e.profileId===p.profileId)||
+      (e.n===n&&(!p.profileId||!e.profileId))
+    )
+  });
+
+  if(rows.length!==1)return null;
+
+  var e=rows[0],w=e.w,l=e.l;
+
+  if(
+    !Number.isSafeInteger(w)||
+    !Number.isSafeInteger(l)||
+    w<0||l<0||w+l<1||
+    !Number.isFinite(e.r)||
+    !Number.isFinite(e.oldR)
+  )return null;
+
+  return e;
+}
+
+function mipAgg(n,sid){
+
+  var g=0,d=0;
+
+  ((S.p[n]&&S.p[n].rh)||[]).forEach(function(x){
+    if(x&&x.sid===sid&&!x.adj&&!x.pre){
+      g++;
+      d+=+x.d||0
+    }
+  });
+
+  if(g)return {g:g,d:d};
+
+  var e=mipRecoveredRow(n,sid);
+
+  if(!e)return {g:0,d:0};
+
+  return {
+    g:e.w+e.l,
+    d:Math.round((e.r-e.oldR)*1000000)/1000000,
+    recovered:true,
+    approx:e.ratingStatus==='estimated'||e.ratingStatus==='default'
+  };
+}
 function mipSessName(sid){if(S.sess&&S.sess.start===sid)return S.sess.name||'Current Session';var ss=(S.sessions||[]).filter(function(x){return x&&x.start===sid})[0];if(ss&&ss.name)return ss.name;
   var nm='';Object.keys(S.p||{}).forEach(function(n){(S.p[n].rh||[]).forEach(function(x){if(!nm&&x&&x.sid===sid&&x.sn)nm=x.sn})});return nm||'Earlier session'}
 /* Leaderboard rows of one session (same fields and order rules as the Leaderboard tab) */
@@ -4221,7 +4276,34 @@ function mipBoardRows(sid){var rows=[],ps,add=function(n,w,l,r,q){var g=(w||0)+(
   if(ss){ps=pstats(ss.m);(ss.p||[]).forEach(function(e){add(e.n,e.w,e.l,e.r,ps[e.n]||{pf:0,pa:0})});return rows}
   Object.keys(S.p||{}).forEach(function(n){var es=(S.p[n].rh||[]).filter(function(x){return x&&x.sid===sid&&!x.adj&&!x.pre});if(!es.length)return;var w=es.filter(function(x){return x.res==='W'}).length;add(n,w,es.length-w,es[es.length-1].a,{pf:0,pa:0})});
   return rows}
-function mipMvps(sid){var rows=mipBoardRows(sid),out=[];[['M','Men'],['W','Women']].forEach(function(gd){var c=rows.filter(function(x){return x.x===gd[0]}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(c);c.forEach(function(x,i){if(rk[i].r===1)out.push({n:x.n,x:gd[1]})})});return out}
+function mipMvps(sid){
+
+  var recovered=(S.sessions||[]).find(function(x){
+    return x&&x.start===sid&&x.reconstructed===true
+  });
+
+  if(recovered){
+
+    var winners=(recovered.p||[]).filter(function(e){
+      return e&&(
+        e.gender==='M'||e.gender==='W'
+      )&&e.genderRank===1&&e.w+e.l>0
+    });
+
+    if(winners.length)return winners.map(function(e){
+
+      var linked=Object.keys(S.p||{}).filter(function(n){
+        return e.profileId&&S.p[n].profileId===e.profileId
+      });
+
+      return {
+        n:linked.length===1?linked[0]:e.n,
+        x:e.gender==='M'?'Men':'Women'
+      };
+    });
+  }
+
+  var rows=mipBoardRows(sid),out=[];[['M','Men'],['W','Women']].forEach(function(gd){var c=rows.filter(function(x){return x.x===gd[0]}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(c);c.forEach(function(x,i){if(rk[i].r===1)out.push({n:x.n,x:gd[1]})})});return out}
 function mipFinish(M){var E=1e-9,q=function(v){return Math.round(v*1e6)/1e6};
   M.rows.forEach(function(o){o.r1=o.d1/o.g1;o.r0=o.d0/o.g0;o.imp=o.r1-o.r0});
   M.rows.sort(function(a,b){return (Math.abs(q(b.imp)-q(a.imp))>E?q(b.imp)-q(a.imp):0)||(Math.abs(q(b.d1)-q(a.d1))>E?q(b.d1)-q(a.d1):0)||b.g1-a.g1||a.n.localeCompare(b.n)});
@@ -4233,17 +4315,30 @@ function mipCompute(){var ids=mipTimeline(),cur=S.sess&&typeof S.sess.start==='n
   if(cur==null||ix<1)return M;
   var prev=ids[ix-1];M.cur={name:mipSessName(cur)};M.prev={name:mipSessName(prev)};M.excl=mipMvps(cur);
   var ex={};M.excl.forEach(function(o){ex[o.n]=1});
-  Object.keys(S.p||{}).forEach(function(n){if(ex[n])return;var c=mipAgg(n,cur),b=mipAgg(n,prev);if(c.g<1||b.g<1)return;M.rows.push({n:n,g1:c.g,g0:b.g,d1:c.d,d0:b.d})});
+  Object.keys(S.p||{}).forEach(function(n){if(ex[n])return;var c=mipAgg(n,cur),b=mipAgg(n,prev);if(c.g<1||b.g<1)return;M.rows.push({n:n,g1:c.g,g0:b.g,d1:c.d,d0:b.d,recovered:!!(c.recovered||b.recovered),approx:!!(c.approx||b.approx)})});
   return mipFinish(M)}
 /* compact copy for the live viewer (top 20 only) */
-function mipSnap(M){if(!M||!M.cur)return null;return {c:M.cur.name,p:M.prev.name,x:M.excl.map(function(o){return [o.n,o.x]}),r:M.rows.slice(0,20).map(function(o){return [o.n,o.g1,o.g0,+o.d1.toFixed(4),+o.d0.toFixed(4)]})}}
-function mipFromSnap(sn){if(!sn)return null;var M={cur:{name:sn.c},prev:{name:sn.p},excl:(sn.x||[]).map(function(a){return {n:a[0],x:a[1]}}),rows:(sn.r||[]).map(function(a){return {n:a[0],g1:a[1],g0:a[2],d1:a[3],d0:a[4]}})};return mipFinish(M)}
+function mipSnap(M){if(!M||!M.cur)return null;return {c:M.cur.name,p:M.prev.name,x:M.excl.map(function(o){return [o.n,o.x]}),r:M.rows.slice(0,20).map(function(o){return [o.n,o.g1,o.g0,+o.d1.toFixed(4),+o.d0.toFixed(4),o.recovered?1:0,o.approx?1:0]})}}
+function mipFromSnap(sn){if(!sn)return null;var M={cur:{name:sn.c},prev:{name:sn.p},excl:(sn.x||[]).map(function(a){return {n:a[0],x:a[1]}}),rows:(sn.r||[]).map(function(a){return {n:a[0],g1:a[1],g0:a[2],d1:a[3],d0:a[4],recovered:!!a[5],approx:!!a[6]}})};return mipFinish(M)}
 function mipHTML(M,info){info=info||function(n){var q=S.p[n]||{};return {photo:q.photo||'',r:q.r}};
   var f3=function(x){x=Math.round(x*1000)/1000;return (x>=0?'+':'−')+Math.abs(x).toFixed(3)},f2=function(x){x=Math.round(x*100)/100;return (x>=0?'+':'−')+Math.abs(x).toFixed(2)},cls=function(x){return x>0.0000005?'up':x<-0.0000005?'dn':''};
   var out='<p class="lbn"><b>Most Improved Player</b> compares the rating a player gains per completed game in the current session with the immediately previous session. Improvement = current rate − previous rate. A player must have completed at least one game in both sessions. The Men’s and Women’s MVP (top of the session Leaderboard) are not eligible.</p>';
   if(!M||!M.cur)return out+'<p class="empty-q">This needs a previous session and a current one. It appears once a second session has games.</p>';
   out+='<p class="lbn">Current: <b>'+esc(M.cur.name)+'</b> · Previous: <b>'+esc(M.prev.name)+'</b>'+(M.excl.length?'<br>Not eligible (MVP): '+M.excl.map(function(o){return esc(o.n)+' ('+o.x+')'}).join(', '):'')+'</p>';
   if(!M.rows.length)return out+'<p class="empty-q">No eligible player yet. A player needs at least one completed game in both sessions.</p>';
+  if(M.rows.some(function(o){return o.recovered})){
+    out+='<p class="lbn">Recovered session standings are used where individual match history is unavailable.</p>';
+  }
+
+  var approximate=M.rows.filter(function(o){
+    return o.approx
+  }).map(function(o){
+    return esc(o.n)
+  });
+
+  if(approximate.length){
+    out+='<p class="lbn">Provisional comparison (estimated or default recovered ratings): '+approximate.join(', ')+'.</p>';
+  }
   var lead=M.rows.filter(function(o,i){return M.rk[i]===1});
   out+='<div class="mi-podium">'+lead.map(function(o,ix){var inf=info(o.n),lvl=levelOf(+inf.r||BASE[3]);
     return '<article class="mi-card"><svg class="mi-trophy" viewBox="0 0 40 41" role="img" aria-label="Most Improved Player">'+cfTrophy3D('mtp'+ix)+'</svg><span class="mi-photo">'+playerAvatar(o.n,inf.photo||'')+'</span><div class="mi-main"><div class="pname">'+esc(o.n)+'</div><div class="pstars">'+starsH(lvl)+'</div><div class="pbadge">Most Improved · Overall'+(lead.length>1?' · Tied':'')+'</div></div><div class="mi-stats"><div class="mi-now mi-prev"><b>'+f3(o.r0)+'</b><small>Prev / game</small></div><div class="mi-now mi-cur"><b>'+f3(o.r1)+'</b><small>Now / game</small></div><div class="pmetrics"><b class="mi-d">'+f3(o.imp)+'</b> improvement · '+f2(o.d1)+' in '+o.g1+' game'+(o.g1===1?'':'s')+'</div></div></article>'}).join('')+'</div>';
