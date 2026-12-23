@@ -148,7 +148,7 @@ async function memberResult(env: FirebaseEnv, m: Member, removeDesign: boolean):
 }
 async function vouchers(env: FirebaseEnv, profileId: string, owner: string): Promise<unknown[]> {
   return (await env.DB.prepare(`SELECT label,redemption_code AS code,award_type,expires_at,session_name FROM cf_loyalty_vouchers
-    WHERE player_profile_id=? AND owner_id=? AND status='available' AND (expires_at IS NULL OR expires_at>?) ORDER BY issued_at`)
+    WHERE player_profile_id=? AND owner_id=? AND status='available' AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at>?) ORDER BY issued_at`)
     .bind(profileId,owner,now()).all()).results;
 }
 async function playerPortal(env: FirebaseEnv, token: unknown): Promise<Data | null> {

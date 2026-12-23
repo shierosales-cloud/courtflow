@@ -2526,12 +2526,25 @@ try{if(USER&&localStorage.getItem(KEY)){localStorage.removeItem('cf-recovery:'+U
 function cfCopy(x){return JSON.parse(JSON.stringify(x))}
 function cfUnion(a,b){var o=[],m={};(a||[]).concat(b||[]).forEach(function(x){var k=typeof x==='object'?JSON.stringify(x):String(x);if(!m[k]){m[k]=1;o.push(x)}});return o}
 function sessKey(x){return String((x&&x.start)||0)+'|'+String((x&&x.end)||0)}
+/* Per-session restore/delete markers survive merging even when an old device still holds a tombstone. */
+function sessionOps(L,R){
+  var out={};
+  [L,R].forEach(function(st){Object.keys(st.sessionOps||{}).forEach(function(k){if(!/^\d+\|\d+$/.test(k))return;var v=st.sessionOps[k],o=out[k];if(!v||!Number.isSafeInteger(v.t)||!['restore','delete'].includes(v.op))return;if(!o||v.t>o.t||(v.t===o.t&&v.op==='delete'))out[k]=v})});
+  return out;
+}
+function sessionDels(L,R,ops){
+  ops=ops||sessionOps(L,R);return cfUnion(cfUnion(L.dels,R.dels),Object.keys(ops).filter(function(k){return ops[k].op==='delete'})).filter(function(k){return !ops[k]||ops[k].op==='delete'});
+}
+function markSessionOp(k,op){
+  var ops=S.sessionOps||(S.sessionOps={}),old=ops[k];ops[k]={op:op,t:Math.max(Date.now(),old?old.t+1:0)};
+  S.dels=sessionDels(S,{},ops);
+}
 function pStamp(p,rst){var t=0;((p&&p.rh)||[]).forEach(function(x){if(x&&x.t>t&&x.t>(rst||0))t=x.t});if(p&&p.mt>t&&p.mt>(rst||0))t=p.mt;return t}
 function mergeStates(L,R){
   if(L&&!L.v51)L=v51Convert(cfCopy(L));if(R&&!R.v51)R=v51Convert(cfCopy(R));
   var base=(R.ts||0)>(L.ts||0)?R:L,oth=base===R?L:R,M=cfCopy(base),rst=Math.max(L.rstAt||0,R.rstAt||0);
   if(rst)M.rstAt=rst;
-  M.dels=cfUnion(L.dels,R.dels);
+  M.sessionOps=sessionOps(L,R);M.dels=sessionDels(L,R,M.sessionOps);
   var seen={},list=[];
   [base,oth].forEach(function(st){(st.sessions||[]).forEach(function(x){var k=sessKey(x);if(seen[k]||M.dels.indexOf(k)>=0||(rst&&(x.end||0)<=rst))return;seen[k]=1;list.push(cfCopy(x))})});
   list.sort(function(a,b){return (b.end||0)-(a.end||0)});M.sessions=list;
@@ -2645,7 +2658,7 @@ function modeGroupCost(ns){if(S.mode!=='skill'&&S.mode!=='record')return 0;var v
 function pick(count,anchor,ci){
   if(count<=0)return [];
   var q=S.queue;ci=ci.slice().sort(function(a,b){return cmpQ(q[a],q[b])||a-b});
-  var win=Math.min(ci.length,15),idx=[],rest=[],i=0;
+  var win=ci.length,idx=[],rest=[],i=0;
   if(S.mode==='line'||S.mode==='balanced')return ci.slice(0,count).sort(function(a,b){return a-b});
   var t=anchor==null?sc(q[ci[0]]):anchor;
   if(anchor==null){idx=[ci[0]];i=1}
@@ -2699,17 +2712,20 @@ function pairCounts(){var P={},O={},bump=function(m,a,b){var k=pairKey(a,b);m[k]
   return {p:P,o:O}}
 /* Repeat cost grows with the square of the count, so a pair that has never met always beats one that has,
    and when repeats cannot be avoided they are spread evenly (everyone is used once before anyone twice). */
-var ROTW=6000;/* Partner Rotation (Strict, default): a repeated partner costs ROTW per repeat, much more than waiting-order differences, so everyone partners with every other player before any pair repeats */
+var ROTW=12000;/* Strict diversity penalizes repeat partners, opponents and repeated court-mates across the whole eligible roster. */
 function rotOn(){return S.rot!==false}
 /* v94: Settings > Auto-Assign Line-Up. ON (default) = after a result is picked the next line-up match goes on that court. OFF = the court stays empty. */
 function autoAsgOn(){return S.autoAsg!==false}
 function wP(c){return rotOn()&&c>0?ROTW*c*c:40*c*c}
-function wO(c){return 20*c*c}
+function wO(c){return (rotOn()?3200:20)*c*c}
+function wCourt(c){return rotOn()?1600*c*c:0}
+function encounterCost(a,b,pc){var k=pairKey(a,b);return wCourt((pc.p[k]||0)+(pc.o[k]||0))}
 /* Round Robin (rr): partner repeats are by far the most expensive thing, so every player partners with everyone else before anyone repeats; opponents rotate too. */
 function matchCost(ns,pc,rr){
   var h=ns.length/2,A=ns.slice(0,h),B=ns.slice(h),c=0,fp=rr?60:1,fo=rr?15:1;
   if(h===2){var pw=function(x,y){return lockedTogether(x,y)?0:wP(pc.p[pairKey(x,y)]||0)};c+=fp*(pw(A[0],A[1])+pw(B[0],B[1]))+lockCost(ns)}
   A.forEach(function(x){B.forEach(function(y){var v=pc.o[pairKey(x,y)]||0;c+=h===2?fo*wO(v):wP(v)})});
+  if(rotOn())for(var i=0;i<ns.length;i++)for(var j=i+1;j<ns.length;j++)c+=encounterCost(ns[i],ns[j],pc);
   return c}
 function teamOpts(n,t){
   if(n.length<4)return [n];
@@ -2723,23 +2739,14 @@ function teams(n,t){
   return o[ix[0]]}
 function combos(a,k){var out=[];(function r(s,cur){if(cur.length===k){out.push(cur.slice());return}for(var i=s;i<=a.length-(k-cur.length);i++){cur.push(a[i]);r(i+1,cur);cur.pop()}})(0,[]);return out}
 function pickBest(parts,t){
-  var q=S.queue,smart=S.mode==='line'||S.mode==='balanced',asc=function(a,b){return a-b};
-  var sets=parts.map(function(p){
-    var ci=p.c.slice().sort(function(a,b){return cmpQ(q[a],q[b])||a-b}),lim=plays(q[ci[p.n-1]]),lp=q[ci[p.n-1]];
-    if(smart){var fo=ci.filter(function(x){return cmpQ(q[x],lp)<0}),fx=ci.filter(function(x){return cmpQ(q[x],lp)===0}).slice(0,12);
-      return {o:combos(fx,p.n-fo.length).map(function(c){var a=fo.concat(c).sort(asc);return {a:a,r:a.reduce(function(s,x){return s+x},0)}})}}
-    var tt=sc(q[ci[0]]),ls=lvN(q[ci[0]]),sk=S.mode==='skill',
-      rest=ci.slice(1,16).sort(function(a,b){return (sk?Math.abs(lvN(q[a])-ls)-Math.abs(lvN(q[b])-ls):0)||Math.abs(sc(q[a])-tt)-Math.abs(sc(q[b])-tt)||a-b}).slice(0,14);
-    return {o:combos(rest,p.n-1).map(function(c){var a=[ci[0]].concat(c).sort(asc),L=a.map(function(x){return lvN(q[x])}),sp=Math.max.apply(null,L)-Math.min.apply(null,L);return {a:a,r:a.reduce(function(s,x){return s+Math.abs(sc(q[x])-tt)},0)+(sk?1000*Math.max(0,sp-skGap()):0)}})}});
-  if(sets.every(function(x){return x.o.length===1}))return sets.reduce(function(a,x){return a.concat(x.o[0].a)},[]);
-  var pc=pairCounts(),best=null,bc=1e9,br=1e9;
-  (function rec(i,cur,rk){if(i===sets.length){var nm=cur.map(function(x){return q[x]}),c=1e9;teamOpts(nm,t).forEach(function(o){c=Math.min(c,matchCost(o,pc))});
-      if(S.mode==='skill'?(rk<br||(rk===br&&c<bc)):(c<bc||(c===bc&&rk<br))){bc=c;br=rk;best=cur.slice()}return}
-    sets[i].o.forEach(function(op){rec(i+1,cur.concat(op.a),rk+op.r)})})(0,[],0);
-  return best}
+  var q=S.queue,ix=uq(flat(parts.map(function(p){return p.c})).map(function(i){return q[i]})),C=scount();
+  ix=ix.filter(function(n){return S.p[n]&&!S.p[n].pa&&!capHit(n,C)}).sort(function(a,b){return cmpQ(a,b)||q.indexOf(a)-q.indexOf(b)});
+  var r=bestMatch(ix,[t],pairCounts(),[],function(n){return plays(n)});
+  return r?r.pl.map(function(n){return q.indexOf(n)}):null
+}
 var GN={'':'No Gender',M:'Man',W:'Woman'};
 function sel(t,only){
-  var q=S.queue,all=q.map(function(_,i){return i}).filter(function(i){return !S.p[q[i]].pa}),h=S.size/2;
+  var q=S.queue,all=q.map(function(_,i){return i}).filter(function(i){return !S.p[q[i]].pa&&!capHit(q[i])}),h=S.size/2;
   var go=function(L){var by=function(g){return L.filter(function(i){return S.p[q[i]].g===g})};
     if(t==='men'||t==='women'){var c=by(t==='men'?'M':'W');return c.length>=S.size?pickBest([{c:c,n:S.size}],t):null}
     if(t==='mixed'){var m=by('M'),f=by('W');return m.length>=h&&f.length>=h?pickBest([{c:m,n:h},{c:f,n:h}],t):null}
@@ -2825,15 +2832,15 @@ function mqToCourt(i,c){
   var m=S.lineup[i];if(!m)return {ok:false,msg:'That match is gone.'};
   if(!(c>=0&&c<S.games.length))return {ok:false,msg:'That court does not exist.'};
   if(S.games[c])return {ok:false,msg:'Court '+(c+1)+' already has a match.'};
-  var g=m.grp,wasParked=!!m.mqh,old=i;
-  m.mqh=0;
-  if(lineupElig(g).indexOf(i)<0){m.mqh=wasParked?1:0;var why=blockNote(m);return {ok:false,msg:'That match can’t start yet'+(why?': '+why:'. Check its players')+'.'}}
-  lposTo(i,1);
-  var r=assignCourt(c,g,false);
-  if(!r.ok||S.lineup.indexOf(m)>=0){
-    var k=S.lineup.indexOf(m);if(k>=0){S.lineup.splice(k,1);S.lineup.splice(Math.min(old,S.lineup.length),0,m)}
-    m.mqh=wasParked?1:0;return {ok:false,msg:(r&&r.msg)||'Couldn’t assign that match.'}}
-  return r}
+  if(!m.mq)return {ok:false,msg:'This is not a Marquee Match.'};
+  var g=m.grp,pl=m.pl;
+  if(!pl||pl.length!==S.size||!pl.every(Boolean)||uq(pl).length!==pl.length||!okType(pl,m.t)||!pl.every(function(n){return elig(n,g)}))return {ok:false,msg:'Check the match players, skill group and match type.'};
+  if(pl.some(function(n){return S.queue.indexOf(n)<0||flat(S.games.filter(Boolean)).indexOf(n)>=0}))return {ok:false,msg:'A player is not waiting in the session or is already on court.'};
+  if(pl.some(function(n){return capDone(n)}))return {ok:false,msg:'A player has reached their game limit.'};
+  var off=pl.filter(function(n){return S.p[n].pa});
+  if(off.length&&!confirm('Assign this Marquee Match with OFF players: '+off.join(', ')+'? Their Playing toggles remain OFF.'))return {ok:false,msg:'Assignment cancelled.'};
+  return assignCourt(c,g,false,m);
+}
 function lBadges(m){var full=m.pl.every(Boolean);
   return (!full?'<span class="bd warn">Needs Players</span>':!okType(m.pl,m.t)?'<span class="bd warn">Check Match Type</span>':ovPresent(m)&&!ovOk(m)?'<span class="bd">Waiting for Players</span>':'')+(mFlag(m)?(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].pa&&!S.p[n].cl})?'<span class="bd warn">A player is OFF</span>':'')+(m.pl.some(function(n){return n&&S.p[n]&&S.p[n].cl})?'<span class="bd warn">Game limit reached</span>':''):'')+(capOverM(m)?'<span class="bd warn" title="A player in this match is over their game limit">Over game limit</span>':'')}
 function mvRow(i,max,extra){return '<div class="mvrow"><label><span>Move to game</span><input type="number" min="1" max="'+max+'" inputmode="numeric" placeholder="e.g. 2" data-mvto="'+i+'" aria-label="Move this match to game number"></label><button type="button" class="lv" data-a="lpos" data-i="'+i+'">Move</button>'+(extra||'')+'</div>'}
@@ -2888,7 +2895,7 @@ function quickMatch(g,c){
   var hk=S.lineup.filter(function(m){return m&&m.grp===g&&m.pl&&!lockedM(m)})[0],head={};(hk?hk.pl:[]).forEach(function(n){if(n)head[n]=1});/* prefer players who are not in the next lined-up match, so that match isn't delayed further */
   var rested=order.filter(function(n){return !banned[n]}),pools=[rested.filter(function(n){return !head[n]}),rested,order.filter(function(n){return !head[n]}),order].filter(function(a,i,arr){return a.length>=S.size&&arr.findIndex(function(b){return b.join()===a.join()})===i});
   var gt=gcfg(g).t||{},types=(c!==undefined&&S.ct[c]&&S.ct[c]!=='any')?[S.ct[c]]:(gt.rr?['rr']:['mixed','women','men','any'].filter(function(t){return gt[t]}));if(!types.length)types=['any'];
-  var best=null;for(var i=0;i<pools.length&&!best;i++)best=bestMatch(pools[i],types,pc);
+  var best=null;for(var i=0;i<pools.length&&!best;i++)best=bestMatch(pools[i],types,pc,[],function(n){return sc0(C,n).t});
   if(!best||best.pl.length!==S.size||uq(best.pl).length!==S.size||!okType(best.pl,best.t))return false;
   var nm={t:best.t,pl:best.pl,src:'gen',grp:g,id:newMatchId(),q:++S.qseq,b:'q'+nowMs().toString(36)};if(sepOn())nm.sg=best.sg||sgMaj(best.pl);
   S.lineup.unshift(nm);S.hadLineup=true;return true}
@@ -3020,7 +3027,7 @@ function snapA(){return JSON.stringify({queue:S.queue,games:S.games,lineup:S.lin
 function restA(j){var o=JSON.parse(j);for(var k in o)S[k]=o[k]}
 /* Atomic court assignment: validate everything, then commit, then check invariants. Any failure restores the earlier state,
    so a match, player or court is never left half-updated. The lock refuses overlapping requests. */
-function assignCourt(c,g,startNow){
+function assignCourt(c,g,startNow,manualMarquee){
   var fail=function(code,m){return {ok:false,code:code,msg:m}};
   if(ALOCK)return fail('busy','Another court assignment is being processed. Please try again.');
   ALOCK=true;var snap=snapA();
@@ -3028,13 +3035,14 @@ function assignCourt(c,g,startNow){
     if(g!=='b'&&g!=='o')return fail('group','Choose the Beginner or the Open Skill lineup.');
     if(!(c>=0&&c<S.games.length))return fail('court','That court does not exist.');
     if(S.games[c])return fail('court','Court '+(c+1)+' already has a match.');
-    var d=nextFor(g,c);
+    if(manualMarquee&&(!manualMarquee.mq||S.lineup.indexOf(manualMarquee)<0||!manualMarquee.pl||!okType(manualMarquee.pl,manualMarquee.t)))return fail('invalid','That Marquee Match is no longer valid.');
+    var d=manualMarquee?{kind:'lineup',m:manualMarquee,pl:manualMarquee.pl.slice()}:nextFor(g,c);
     if(!d)return fail('none','There is no eligible '+GL[g]+' match right now.');
     var pl=d.pl;
     if(pl.length!==S.size||!pl.every(Boolean)||uq(pl).length!==pl.length)return fail('invalid','That match does not have the right players.');
     if(!pl.every(function(n){return elig(n,g)}))return fail('group','Beginner and Open Skill players can’t be mixed.');
     var on=flat(S.games.filter(Boolean));if(pl.some(function(n){return on.indexOf(n)>=0}))return fail('player','A player in that match is already on another court.');
-    if(pl.some(function(n){return S.queue.indexOf(n)<0||S.p[n].pa}))return fail('player','A player in that match is not available.');
+    if(pl.some(function(n){return S.queue.indexOf(n)<0||(S.p[n].pa&&!manualMarquee)||(manualMarquee&&capDone(n))}))return fail('player','A player in that match is not available.');
     if(d.m&&d.m.id&&S.cm.some(function(x){return x&&x.id===d.m.id}))return fail('dup','That match is already assigned to a court.');
     S.queue=S.queue.filter(function(n){return pl.indexOf(n)<0});
     if(d.kind==='lineup'){var k=S.lineup.indexOf(d.m);if(k<0)throw new Error('match gone');S.lineup.splice(k,1);if(!lnLen())S.hadLineup=true}
@@ -3122,6 +3130,7 @@ function lgenAssign(seq,names,k,tp){
     names.forEach(function(x){cnt[x]=0});
     games.forEach(function(m,gi){
       var A=m.pl.slice(0,h),B=m.pl.slice(h),tw=1.5-gi/n,mx=-1,mn=1e9;obj+=rcost(m.pl);
+      if(rotOn())for(var ii=0;ii<m.pl.length;ii++)for(var jj=ii+1;jj<m.pl.length;jj++){var key=pairKey(m.pl[ii],m.pl[jj]),ec=(base.p[key]||0)+(base.o[key]||0)+(Gp[key]||0)+(Go[key]||0);obj+=(wCourt(ec+1)-wCourt(ec))*tw}
       if(big){[A,B].forEach(function(T){if(lockedTogether(T[0],T[1]))return;var q=pairKey(T[0],T[1]),c=(base.p[q]||0)+(Gp[q]||0);obj+=(wP(c+1)-wP(c))*tw;Gp[q]=(Gp[q]||0)+1});obj+=lockCost(m.pl,function(x){return names.indexOf(x)>=0})}
       A.forEach(function(x){B.forEach(function(y){var q=pairKey(x,y),c=(base.o[q]||0)+(Go[q]||0);obj+=(big?wO(c+1)-wO(c):wP(c+1)-wP(c))*tw;Go[q]=(Go[q]||0)+1})});
       m.pl.forEach(function(x){for(var d=1;d<=W&&gi-d>=0;d++)if(games[gi-d].pl.indexOf(x)>=0)obj+=(d===1?100000:1000)});
@@ -3211,21 +3220,69 @@ function retMatch(i){var g=S.games[i];if(!g)return;var cm=S.cm[i]||{},pl=g.slice
   msg('Court '+(i+1)+': the match went back to the top of the '+GL[grp]+' line-up.')}
 function newMatchId(){return 'm'+nowMs().toString(36)+Math.random().toString(36).slice(2,8)}
 function evalCombo(cb,types,pc,base){
-  for(var ti=0;ti<types.length;ti++){var ty=types[ti];if(!okType(cb,ty))continue;
+  for(var ti=0;ti<types.length;ti++){var ty=types[ti];if(ty==='mixed'?cb.filter(function(n){return S.p[n].g==='M'}).length!==S.size/2||cb.filter(function(n){return S.p[n].g==='W'}).length!==S.size/2:!okType(cb,ty))continue;
     var ar=balTeams(cb,ty,pc),c=base+modeGroupCost(cb)+ti*25+matchCost(ar,pc,ty==='rr')+rcost(ar);return {t:ty,pl:ar,cb:cb,c:c}}
   return null}
-/* Picks the next match from 'av' (already sorted: longest waiting first). Skill Match: anchor = longest-waiting player, others within the star gap, relaxed only when needed. */
-function bestMatch(av,types,pc){
-  var cand=av.slice(0,14),best=null;
-  if(S.mode!=='skill'){combos(cand,S.size).forEach(function(cb){var base=0;cb.forEach(function(n){base+=1000*cand.indexOf(n)});if(best&&base>=best.c)return;var r=evalCombo(cb,types,pc,base);if(r&&(!best||r.c<best.c))best=r});return best}
-  var sep=sepOn();
-  for(var ai=0;ai<cand.length&&!best;ai++){var an=cand[ai],gl=sep?sgList(an):[0];if(!gl.length)continue;
-    for(var gp=skGap();gp<=6&&!best;gp++){
-      gl.forEach(function(ga){
-        var others=cand.filter(function(n,i){return i!==ai&&(!sep||sgIn(n,ga))});if(others.length<S.size-1)return;
-        combos(others,S.size-1).forEach(function(c3){var cb=[an].concat(c3),L=cb.map(lvN),sp=Math.max.apply(null,L)-Math.min.apply(null,L);if(sp>gp)return;
-          var base=0;cb.forEach(function(n){base+=1000*cand.indexOf(n)});base+=300*sp;var r=evalCombo(cb,types,pc,base);if(r&&(!best||r.c<best.c)){r.sg=ga;best=r}})})}}
-  return best}
+/* Full-roster rotation. Anchor the longest-waiting/highest-priority eligible player,
+   retain mandatory equal-count slots, and search every available player. Local improvement
+   is bounded by passes rather than a fixed roster slice, so a large pool stays responsive. */
+function bestMatch(av,types,pc,required,priority){
+  var cand=uq(av).filter(function(n){return S.p[n]&&!S.p[n].pa}),rank=new Map(),N=S.size;
+  required=uq(required||[]);if(cand.length<N||required.length>N||required.some(function(n){return cand.indexOf(n)<0}))return null;
+  var min=priority?Math.min.apply(null,cand.map(priority)):0;
+  cand.forEach(function(n,i){var count=priority?Math.max(0,priority(n)-min):0;rank.set(n,(rotOn()?Math.min(1800,i*80):i*1000)+count*(rotOn()?7500:12000))});
+  var skill=S.mode==='skill',sep=sepOn(),best=null;
+  function find(pool,ty,must){
+    var h=N/2,gender=function(n){return S.p[n].g},quota=ty==='mixed'?{M:h,W:h}:ty==='men'?{M:N}:ty==='women'?{W:N}:null;
+    function fits(xs){if(!quota)return true;var ct={M:0,W:0};for(var i=0;i<xs.length;i++){var g=gender(xs[i]);if(quota[g]===undefined||++ct[g]>quota[g])return false}return true}
+    if(pool.length<N||must.some(function(n){return pool.indexOf(n)<0})||!fits(must))return null;
+    if(quota&&Object.keys(quota).some(function(g){return pool.filter(function(n){return gender(n)===g}).length<quota[g]}))return null;
+    function evaluate(xs){
+      if(xs.length!==N||!fits(xs))return null;
+      var cost=xs.reduce(function(v,n){return v+rank.get(n)},0);
+      return evalCombo(xs,[ty],pc,cost);
+    }
+    function seed(diverse){
+      var xs=must.slice();
+      while(xs.length<N){var chosen=null,score=Infinity;
+        pool.forEach(function(n){if(xs.indexOf(n)>=0||!fits(xs.concat(n)))return;
+          var v=rank.get(n);
+          if(diverse)v+=xs.reduce(function(sum,x){return sum+encounterCost(n,x,pc)*2},0);
+          if(v<score){score=v;chosen=n}});
+        if(chosen===null)return null;xs.push(chosen);
+      }
+      return xs;
+    }
+    var winner=null;
+    [false,true].forEach(function(diverse){
+      var xs=seed(diverse);if(!xs)return;var cur=evaluate(xs);if(!cur)return;
+      for(var pass=0;pass<3;pass++){var next=cur;
+        for(var i=0;i<N;i++){if(must.indexOf(xs[i])>=0)continue;
+          pool.forEach(function(n){if(xs.indexOf(n)>=0)return;var alt=xs.slice();alt[i]=n;var e=evaluate(alt);if(e&&e.c<next.c)next=e})}
+        if(next===cur)break;cur=next;xs=cur.cb;
+      }
+      if(!winner||cur.c<winner.c)winner=cur;
+    });
+    return winner;
+  }
+  // If exact outstanding-match requirements exist, they are mandatory. Otherwise the
+  // first compatible fairness anchor must be chosen, preventing repeat avoidance from starving anyone.
+  for(var ai=0;ai<cand.length&&!best;ai++){
+    var an=cand[ai],must=uq(required.concat(an));if(must.length>N)continue;
+    var groups=sep?sgList(an):[0];if(!groups.length)continue;
+    for(var gap=skill?skGap():6;gap<=6&&!best;gap++){
+      groups.forEach(function(g){
+        // Test every skill interval containing the anchor (the whole candidate list otherwise).
+        var starts=skill?Array.from({length:7},function(_,k){return k+1}).filter(function(lo){return lvN(an)>=lo&&lvN(an)<=lo+gap}):[0];
+        starts.forEach(function(lo){
+          var pool=cand.filter(function(n){return (!sep||sgIn(n,g))&&(!skill||lvN(n)>=lo&&lvN(n)<=lo+gap)});
+          types.forEach(function(ty,ti){var b=find(pool,ty,must);if(!b)return;b.c+=ti*25;if(sep)b.sg=g;if(!best||b.c<best.c)best=b});
+        })
+      })
+    }
+  }
+  return best
+}
 function addMatches(g){
   var fail=function(m){return {ok:false,added:0,msg:m}};
   if(g!=='b'&&g!=='o')return fail('Choose the Beginner or the Open Skill line-up.');
@@ -3267,7 +3324,7 @@ function addMatches(g){
           for(var tq=0;tq<tr.length&&!bst;tq++){var rw2=tr[tq],bn={};
             if(rw2>0)rc.slice(Math.max(0,rc.length-rw2)).forEach(function(r){r.forEach(function(n){bn[n]=1})});
             var av2=ord.filter(function(n){return nd[n]>0&&(!bn[n]||nd[n]>=rem)});if(av2.length<S.size)continue;
-            var b2=bestMatch(av2,types,pcc);if(b2&&crit.every(function(n){return b2.pl.indexOf(n)>=0}))bst=b2}
+            var b2=bestMatch(av2,types,pcc,crit,function(n){return strictK-nd[n]});if(b2&&crit.every(function(n){return b2.pl.indexOf(n)>=0}))bst=b2}
           if(!bst){bad=true;sWhy=(sepOn()?'the skill groups':'the selected match types')+' can’t be formed from the players who still need matches'+(types.indexOf('any')<0?'. Tick Open to allow any combination of players':'');break}
           var pl2=bst.pl;
           if(pl2.length!==S.size||uq(pl2).length!==S.size||!pl2.every(function(n){return nd[n]>0&&!S.p[n].pa&&elig(n,g)})||!okType(pl2,bst.t)){bad=true;sWhy='a valid match could not be formed';break}
@@ -3285,7 +3342,7 @@ function addMatches(g){
       for(var ti2=0;ti2<tiers.length&&!best;ti2++){var rw=tiers[ti2],banned={};
         if(rw>0)recent.slice(Math.max(0,recent.length-rw)).forEach(function(r){r.forEach(function(n){banned[n]=1})});
         var av=order.filter(function(n){return !banned[n]});if(av.length<S.size)continue;
-        best=bestMatch(av,types,pc)}
+        best=bestMatch(av,types,pc,[],function(n){return sc0(C,n).t})}
       if(!best){why=pool.length<S.size?'not enough eligible players':(sepOn()&&!S.sgr.some(function(_,i){return pool.filter(function(n){return sgIn(n,i+1)}).length>=S.size}))?'no skill group has '+S.size+' available players (see the group warning above, or merge groups)':'the selected match types can’t be formed from the available players (for example Mixed needs '+S.size/2+' men and '+S.size/2+' women)'+(types.indexOf('any')<0?'. Tick Open to allow any combination of players':'');break}
       var pl=best.pl,last=recent[recent.length-1]||[];
       if(pl.length!==S.size||uq(pl).length!==S.size||!pl.every(function(n){return pool.indexOf(n)>=0&&!S.p[n].pa&&elig(n,g)})||!okType(pl,best.t)){why='a valid match could not be formed';break}
@@ -3457,7 +3514,10 @@ function fit(t,cur,grp,ban,sg){
       else if(S.size-pick.length===1){var f3=pool.filter(function(n){var m=lockMate(n);return !m||pick.indexOf(m)>=0||!lockFree(m)});if(f3.length)pool=f3}
       if(!pool.length)return;
       var an=pick.length?pick.reduce(function(a,n){return a+S.p[n].r},0)/pick.length:S.p[pool[0]].r;
-      pool.sort(function(a,b){var d=cmpP(a,b,C,T0);if(d)return d;d=pairPen(a,pick,pcx)-pairPen(b,pick,pcx);if(d)return d;return Math.abs(S.p[a].r-an)-Math.abs(S.p[b].r-an)||a.localeCompare(b)});pick.push(pool[0])}});
+      var priPool=new Map(pool.map(function(n,i){return [n,i]})),low=Math.min.apply(null,pool.map(function(n){return sc0(C,n).t}));pool.sort(function(a,b){
+        if(!rotOn()||!pick.length){var d=cmpP(a,b,C,T0);if(d)return d}
+        var v=function(n){return Math.min(1800,priPool.get(n)*80)+7500*(sc0(C,n).t-low)+pick.reduce(function(sum,x){return sum+encounterCost(n,x,pcx)*2},0)};
+        return v(a)-v(b)||Math.abs(S.p[a].r-an)-Math.abs(S.p[b].r-an)||a.localeCompare(b)});pick.push(pool[0])}});
   if(pick.length===S.size)return balTeams(pick,t);
   var out=[];for(var i=0;i<S.size;i++)out.push('');
   if(t==='mixed'){var m=pick.filter(function(n){return g(n)==='M'}),w=pick.filter(function(n){return g(n)==='W'});for(var k=0;k<h;k++){out[k*h]=m[k]||'';out[k*h+1]=w[k]||''}}
@@ -3494,7 +3554,7 @@ function rebalance(g){
   var ms=S.lineup.filter(function(m){return m.grp===g&&!lockedM(m)&&!isProt(m)});if(!ms.length)return '';/* ongoing, court-assigned and protected Up Next matches are never touched */
   var vac=0,fill=0,swp=0,act=actG(g);
   /* 1. players who are OFF, removed or in the other skill group leave every unassigned match */
-  ms.forEach(function(m){m.pl.forEach(function(n,k){if(n&&(act.indexOf(n)<0||(sepOn()&&m.sg&&!sgIn(n,m.sg)))){m.pl[k]='';vac++}})});
+  ms.forEach(function(m){m.pl.forEach(function(n,k){if(n&&((act.indexOf(n)<0&&!(m.mq&&present().indexOf(n)>=0&&elig(n,g)))||(sepOn()&&m.sg&&!sgIn(n,m.sg)))){m.pl[k]='';vac++}})});
   /* 2. empty slots are refilled in priority order */
   var W=restW(),relaxed=0;
   ms.forEach(function(m){if(m.pl.some(function(x){return !x})){var sq=gseq(g),pos=sq.indexOf(m),cur=m.pl.filter(Boolean),b=cur.length;
@@ -3510,7 +3570,7 @@ function rebalance(g){
 var MAXWAIT=25*60000;
 function refreshGroup(g){
   var N=upNextHold(),W=restW(),seq=gseq(g).filter(function(m){return !lockedM(m)}),
-    G=seq.filter(function(m,i){return i>=N&&m.src!=='manual'&&m.pl&&m.pl.length===S.size});
+    G=seq.filter(function(m,i){return i>=N&&m.src!=='manual'&&!m.mq&&m.pl&&m.pl.length===S.size});
   if(!G.length)return {g:g,n:0};
   var pool=actG(g).filter(function(n){return !capHit(n)});
   if(pool.length<S.size)return {g:g,n:0,why:'not enough active players'};
@@ -3536,13 +3596,14 @@ function refreshGroup(g){
       var best=null,tiers=restTiers();
       for(var ti=0;ti<tiers.length&&!best;ti++){var rw=tiers[ti],banned={};
         if(rw>0)recent.slice(Math.max(0,recent.length-rw)).forEach(function(r){r.forEach(function(n){banned[n]=1})});
-        var av=order.filter(function(n){return !banned[n]});if(av.length<S.size)continue;
-        best=bestMatch(av,[m.t],pc)}
+        var av=order.filter(function(n){return !banned[n]&&(!capOf(n)||cnt[n]<capOf(n))});if(av.length<S.size)continue;
+        best=bestMatch(av,[m.t],pc,[],function(n){return cnt[n]})}
       if(best&&best.pl&&best.pl.length===S.size&&uq(best.pl).length===S.size&&best.pl.every(function(n){return pool.indexOf(n)>=0})&&okType(best.pl,best.t)){
-        var same=best.pl.slice().sort().join('|')===m.pl.slice().sort().join('|');
+        var same=best.pl.join('\u0001')===m.pl.join('\u0001');
         if(!same){changed++;m.pl=best.pl;m.t=best.t;if(sepOn())m.sg=best.sg||sgMaj(best.pl)}
         pl=m.pl;pl.forEach(function(n){cnt[n]=(cnt[n]||0)+1})}
-      else pl=m.pl}
+      else{pl=m.pl;pl.forEach(function(n){if(cnt[n]!==undefined)cnt[n]++})}}
+    if(G.indexOf(m)>=0&&pl.every(Boolean)){var h=pl.length/2,A=pl.slice(0,h),B=pl.slice(h),bump=function(obj,a,b){var k=pairKey(a,b);obj[k]=(obj[k]||0)+1};if(h===2){bump(pc.p,A[0],A[1]);bump(pc.p,B[0],B[1])}A.forEach(function(a){B.forEach(function(b){bump(pc.o,a,b)})})}
     recent.push(pl.slice());if(recent.length>W+1)recent.shift();
     pl.forEach(function(n){if(ws[n]!==undefined)ws[n]=T+D})});
   /* newly activated players go into the first game after Up Next (Game 2) so they can catch up,
@@ -3560,7 +3621,7 @@ function refreshGroup(g){
         var lm=lockMate(q);if(lm&&tgt.pl.indexOf(lm)>=0)return;
         var np=tgt.pl.slice();np[qi]=n;if(!okType(np,tgt.t))return;
         if(sepOn()&&tgt.sg&&!sgIn(n,tgt.sg))return;
-        var cq=sc0(C2,q).t;if(!best||cq>best.c||(cq===best.c&&q.localeCompare(best.q)<0))best={q:q,c:cq,np:np}});
+        var cq=sc0(C2,q).t,pen=matchCost(np,pc,tgt.t==='rr');if(!best||cq>best.c||(cq===best.c&&(pen<best.pen||(pen===best.pen&&q.localeCompare(best.q)<0))))best={q:q,c:cq,np:np,pen:pen}});
       if(!best)return;
       tgt.pl=best.np;changed++;placed.push(n);
       /* if she is also in one of the next games (rest rule), hand that slot to the player she replaced */
@@ -3585,15 +3646,15 @@ function placeNewcomers(g,names){
     if(!S.p[n]||S.p[n].pa||!elig(n,g)||capHit(n))return;
     var placed=0,first=0,sq=gseq(g).filter(function(x){return !lockedM(x)});
     sq.forEach(function(m,pos){
-      if(pos<N||m.src==='manual'||m.mqh||!m.pl||m.pl.length!==S.size||!m.pl.every(Boolean)||m.pl.indexOf(n)>=0)return;
+      if(pos<N||m.src==='manual'||m.mq||m.mqh||!m.pl||m.pl.length!==S.size||!m.pl.every(Boolean)||m.pl.indexOf(n)>=0)return;
       var full=gseq(g),fp=full.indexOf(m);if(fp<0||restHit(full,fp,n,W))return;
       if(sepOn()&&m.sg&&!sgIn(n,m.sg))return;
-      var C=scount(),cn=sc0(C,n).t,best=null;
+      var C=scount(),cn=sc0(C,n).t,best=null,pc=pairCounts();
       m.pl.forEach(function(q,qi){
         var lm=lockMate(q);if(lm&&m.pl.indexOf(lm)>=0)return;
         var np=m.pl.slice();np[qi]=n;if(!okType(np,m.t))return;
         var cq=sc0(C,q).t;if(placed?cq<=cn+1:cq<=cn)return;
-        if(!best||cq>best.c||(cq===best.c&&q.localeCompare(best.q)<0))best={q:q,c:cq,np:np}});
+        var pen=matchCost(np,pc,m.t==='rr');if(!best||cq>best.c||(cq===best.c&&(pen<best.pen||(pen===best.pen&&q.localeCompare(best.q)<0))))best={q:q,c:cq,np:np,pen:pen}});
       if(best){m.pl=best.np;if(!placed)first=pos+1;placed++}});
     if(placed)out.push({n:n,k:placed,first:first})});
   return out}
@@ -3640,12 +3701,12 @@ function groupHTML(g,nxt,fl,tyo,sfx){
   var man='<div class="lrow"><select id="lt-'+g+'" aria-label="Match type">'+tyo(S.lt||'any')+'</select><button class="sec" data-a="dlg" data-i="-1" data-g="'+g+'">Set Up a Match Manually</button></div>';
   var list=idx.length?'<ol data-g="'+g+'">'+idx.map(function(i,pos){return gameCard(S.lineup[i],i,pos,idx.length,nxt,fl,tyo)}).join('')+'</ol>':'<p class="empty-q">No '+GL[g]+' matches lined up yet.</p>';
   if(idx.length)list+='<button class="link2" data-a="lclearg" data-g="'+g+'">Clear '+GL[g]+' Line-Up ('+idx.length+')</button>';
-  return '<section class="lgrp g'+g+'">'+head+'<div class="lgbody">'+gen+sgWarnHTML()+man+(function(side){return side?'<div class="lgsplit"><div class="lgmain">'+list+'</div><div class="lgside">'+side+'</div></div>':list})(lcounts(g))+'</div></section>'}
+  return '<section class="lgrp g'+g+'">'+head+'<div class="lgbody">'+gen+(lnLen()?'<div class="lrefr"><button class="sec" data-a="lrefresh">↻ Refresh Line-Up</button><p class="lbn">Refreshes both line-ups after Up Next to balance matches and rotate players. Up Next is never changed.</p></div>':'')+sgWarnHTML()+man+(function(side){return side?'<div class="lgsplit"><div class="lgmain">'+list+'</div><div class="lgside">'+side+'</div></div>':list})(lcounts(g))+'</div></section>'}
 function lineup(){
   var fl=FLASH;FLASH=-1;var sfx=S.size===4?' Doubles':' Singles',tyo=function(sv){return Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(sv===k?' selected':'')+'>'+TL[k]+sfx+'</option>'}).join('')},nxt=[];
   ['b','o'].forEach(function(g){var ks=lineupElig(g);if(ks.length)nxt.push(ks[0])});
   $('#lineup').className='lu';
-  $('#lineup').innerHTML='<h2>Match Line-Up</h2>'+(lnLen()?'<div class="lrefr"><button class="sec" data-a="lrefresh">↻ Refresh Line-Up</button><p class="lbn">Rearranges the games after Up Next so everyone, including late players, gets close to the same number of matches. Up Next is never changed.</p></div>':'')+mqSection(fl,tyo)+
+  $('#lineup').innerHTML='<h2>Match Line-Up</h2>'+mqSection(fl,tyo)+
     '<div class="lgrid'+(gopen('b')&&gopen('o')&&S.mode!=='skill'?'':' one')+'">'+groupHTML('b',nxt,fl,tyo,sfx)+groupHTML('o',nxt,fl,tyo,sfx)+'</div>'+'';
 }
 var PK=null;
@@ -3750,9 +3811,75 @@ function startSession(){
   var name=(S.nsn||'').trim()||'Session '+(S.sessions.length+(S.sess?2:1));
   if(S.sess)endSession();
   S.queue=S.carry!==false?S.roster.filter(function(n){return S.p[n]}):[];
-  S.sess={name:name,start:Date.now(),attendees:[]};S.cm=[];S.asig=undefined;S.queue.forEach(function(n){stamp(n,true)});S.nsn='';S.view='session';S.tab='play';S.htab='create';
+  S.sess={name:name,start:Date.now(),attendees:[]};S.cm=[];S.asig=undefined;S.queue.forEach(function(n){var p=S.p[n];p.pa=true;p.wacc=0;p.wst=0;p.acts=[];stamp(n,true)});S.nsn='';S.view='session';S.tab='play';S.htab='create';
 }
 var opened={},delIdx=-1;
+function sessionBackupButton(i){return '<button type="button" class="sec" data-a="session-backup" data-i="'+i+'">Backup Session (JSON)</button>'}
+function backupCompletedSession(i){
+  if(!USER||!S.sessions[i]){msg('Sign in and choose a completed session first.');return}
+  var x=S.sessions[i],data={format:'courtflow-session',version:1,owner:USER.id,exportedAt:Date.now(),session:x};
+  var blob=new Blob([JSON.stringify(data)],{type:'application/json'});if(blob.size>1000000){alert('This session is too large for a portable backup. Please export a full organizer backup instead.');return}var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='courtflow-session-'+new Date(x.start).toISOString().slice(0,10)+'-'+x.start+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},30000);
+  msg('Session backup downloaded. Keep this private file in a safe folder.');
+}
+function validateSessionBackup(data,owner){
+  function check(ok){if(!ok)throw new Error('Invalid or unsupported CourtFlow session backup.')}
+  function obj(x){return !!x&&typeof x==='object'&&!Array.isArray(x)}
+  function str(x){return typeof x==='string'&&x.length>0&&x.length<=500&&!/[\x00-\x1f]/.test(x)}
+  function name(x){return str(x)&&!['__proto__','constructor','prototype'].includes(x)}
+  function num(x){return typeof x==='number'&&Number.isFinite(x)}
+  function int(x){return Number.isSafeInteger(x)&&x>=0}
+  function names(a){return Array.isArray(a)&&a.length<=1000&&a.every(name)&&new Set(a).size===a.length}
+  function fields(x,keys){var o={};keys.forEach(function(k){if(Object.prototype.hasOwnProperty.call(x,k))o[k]=x[k]});return o}
+  check(obj(data)&&data.format==='courtflow-session'&&data.version===1);
+  if(data.owner!==owner)throw new Error('This backup belongs to a different organizer account.');
+  var x=data.session;check(obj(x)&&str(x.name)&&int(x.start)&&x.start>0&&int(x.end)&&x.end>=x.start&&x.end<=Date.now()+86400000);
+  check(Array.isArray(x.p)&&x.p.length<=1000&&Array.isArray(x.m)&&x.m.length<=500);
+  function player(p){check(obj(p)&&name(p.n)&&int(p.w)&&int(p.l));var unplayed=x.reconstructed===true&&p.ratingStatus==='unplayed'&&p.w+p.l===0;check((unplayed&&p.r==null||num(p.r)&&p.r>=0&&p.r<=7)&&(unplayed&&p.s==null||int(p.s)&&p.s>=1&&p.s<=7));
+    if(p.oldR!=null)check(num(p.oldR)&&p.oldR>=0&&p.oldR<=7);
+    ['profileId','originalName','ratingStatus','gender'].forEach(function(k){if(p[k]!=null)check(typeof p[k]==='string'&&p[k].length<=500)});
+    ['overallRank','overallTotal','genderRank','mid','mim','miw'].forEach(function(k){if(p[k]!=null)check(num(p[k]))});
+    if(p.overallTied!=null)check(typeof p.overallTied==='boolean');
+    return fields(p,['n','w','l','r','s','oldR','profileId','overallRank','overallTotal','overallTied','gender','genderRank','ratingStatus','originalName','mid','mim','miw']);
+  }
+  var out={name:x.name,start:x.start,end:x.end,p:x.p.map(player),m:x.m.map(function(m){
+    check(obj(m)&&int(m.c)&&m.c>0&&names(m.a)&&names(m.b)&&m.a.length===m.b.length&&[1,2].includes(m.a.length)&&new Set(m.a.concat(m.b)).size===m.a.length+m.b.length&&['A','B'].includes(m.w));
+    if(m.s!=null)check(Array.isArray(m.s)&&m.s.length===2&&m.s.every(int));
+    if(m.g!=null)check(['b','o'].includes(m.g));if(m.t!=null)check(['men','women','mixed','any','rr'].includes(m.t));if(m.ts!=null)check(int(m.ts));
+    if(m.mq!=null)check(m.mq===0||m.mq===1||typeof m.mq==='boolean');
+    var copy=fields(m,['c','a','b','w','s','g','t','ts','mq']);
+    if(m.rt!=null){check(obj(m.rt));copy.rt={};Object.keys(m.rt).forEach(function(k){check(name(k)&&m.a.concat(m.b).includes(k)&&Array.isArray(m.rt[k])&&m.rt[k].length===2&&m.rt[k].every(num));copy.rt[k]=m.rt[k]})}return copy;
+  })};
+  check(names(out.p.map(function(p){return p.n})));
+  if(x.attendees!=null){check(names(x.attendees));out.attendees=x.attendees}
+  if(x.mw!=null){check(obj(x.mw)&&names(x.mw.n)&&num(x.mw.d));out.mw=fields(x.mw,['n','d'])}else out.mw=null;
+  if(x.wl!=null){check(Array.isArray(x.wl)&&x.wl.length<=10000&&x.wl.every(function(r){return Array.isArray(r)&&r.length===5&&int(r[0])&&int(r[1])&&int(r[2])&&name(r[3])&&int(r[4])}));out.wl=x.wl}else out.wl=[];
+  if(x.reconstructed===true){
+    check(int(x.recoveredMatchCount));out.reconstructed=true;out.recoveredMatchCount=x.recoveredMatchCount;
+    if(x.recoveredRosterOnly!=null){check(Array.isArray(x.recoveredRosterOnly)&&x.recoveredRosterOnly.length<=1000);out.recoveredRosterOnly=x.recoveredRosterOnly.map(player)}
+    if(x.recoveredAwards!=null){check(obj(x.recoveredAwards));out.recoveredAwards=fields(x.recoveredAwards,['mensMvp','womensMvp','mostImproved','mostImprovedOverall']);Object.values(out.recoveredAwards).forEach(function(v){check(v==null||typeof v==='string'&&v.length<=500||names(v))})}
+  }
+  return out
+}
+function restoreCompletedSession(data){
+  if(!USER)throw new Error('Sign in first.');
+  if(S.sess)throw new Error('End your active session before restoring a previous session.');
+  var x=validateSessionBackup(data,USER.id),k=sessKey(x);
+  if((S.sessions||[]).some(function(y){return y.start===x.start||sessKey(y)===k}))throw new Error('This session is already saved. Nothing was changed.');
+  if(S.rstAt&&x.end<=S.rstAt)throw new Error('This session predates a deliberate records reset. Restore was stopped to protect the reset.');
+  // Estimate the cloud payload with immutable player-photo references rather than embedded photos.
+  var trial=cfCopy(S);trial.sessions.unshift(x);cfPhotoPlayers(trial).forEach(function(p){if(cfPhotoEligible(p.photo)){delete p.photo;p.cfPhotoRef='0'.repeat(64)}});
+  if(new TextEncoder().encode(JSON.stringify(trial)).length>1800000)throw new Error('Restoring this session would bring your cloud state too close to its size limit.');
+  if(!confirm('Restore “'+x.name+'” ('+fd(x.start)+') to Previous Sessions? Historical results and attendance are restored. Current player ratings, rewards and other sessions will not be overwritten.'))return false;
+  S.sessions.unshift(x);S.sessions.sort(function(a,b){return b.end-a.end});markSessionOp(k,'restore');save();render();return true;
+}
+function chooseSessionRestore(){
+  if(!USER){msg('Sign in first.');return}
+  if(S.sess){msg('End your active session before restoring a previous session.');return}
+  var owner=USER.id,input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+  input.onchange=async function(){try{var f=input.files&&input.files[0];if(!f)return;if(f.size>1000000)throw new Error('Session backup is too large (maximum 1 MB).');var data=JSON.parse(await f.text());if(!USER||USER.id!==owner)throw new Error('Organizer changed. Try again.');if(restoreCompletedSession(data))msg('Session restored. Check sync status before closing CourtFlow.')}catch(e){alert(e.message||'Could not restore this session.')}};
+  input.click()
+}
 document.addEventListener('toggle',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k)opened[k]=e.target.open},true);
 function postFeedbackUrl(rec,n,p){var u=location.origin+location.pathname+'?feedback=1&sid='+encodeURIComponent(rec.id)+'&player='+encodeURIComponent(n)+'&session='+encodeURIComponent(rec.name);if(p&&typeof p.oldR==='number'&&typeof p.r==='number')u+='&oldRating='+encodeURIComponent(p.oldR.toFixed(2))+'&newRating='+encodeURIComponent(p.r.toFixed(2));if(p&&p.overallRank&&p.overallTotal)u+='&leaderboardRank='+encodeURIComponent(p.overallRank)+'&leaderboardTotal='+encodeURIComponent(p.overallTotal)+'&leaderboardTied='+(p.overallTied?'1':'0');return u}
 function postMatchLine(m,n){var a=m.a||[],b=m.b||[],side=a.indexOf(n)>=0?'A':b.indexOf(n)>=0?'B':null;if(!side)return '';var own=side==='A'?a:b,opp=side==='A'?b:a,partner=own.filter(function(x){return x!==n}),score=m.s&&m.s.length===2?(side==='A'?m.s[0]+'-'+m.s[1]:m.s[1]+'-'+m.s[0]):'',won=m.w===side;return (won?'W':'L')+(score?' '+score:'')+' · partner: '+(partner.join(', ')||'—')+' · vs '+opp.join(', ')}
@@ -3918,7 +4045,7 @@ function recoveredSessionDetails(x,k){
     table('M','Men’s Leaderboard &amp; Ratings')+
     ratingNote+
     '<p class="rec">These are historical session ratings, not current player ratings.</p>'+
-    '<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>';
+    sessionBackupButton(k)+'<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>';
 }
 function sess(){
   var out;
@@ -3932,10 +4059,10 @@ function sess(){
   }else if(S.htab==='analytics'){
     out=analyticsHTML();
   }else if(S.htab==='prev'){
-    out='<h2>Previous Sessions</h2>'+postRecapHTML()+(S.sessions.length?S.sessions.map(function(x,k){
+    out='<h2>Previous Sessions</h2><div class="lrow"><button type="button" class="sec" data-a="session-restore">Restore Session (JSON)</button></div><p class="lbn">Back up completed sessions individually. Restore a missing session from your backup without replacing current ratings.</p>'+postRecapHTML()+(S.sessions.length?S.sessions.map(function(x,k){
       if(x.reconstructed===true&&Number.isSafeInteger(x.recoveredMatchCount))return recoveredSessionDetails(x,k);
       var sps=pstats(x.m),r=x.p.map(function(p){var q=sps[p.n]||{pf:0,pa:0};return {n:p.n,w:p.w,l:p.l,r:p.r,g:p.w+p.l,pf:q.pf,pd:q.pf-q.pa}}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(r);
-      return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="lv" data-a="wtexp" data-i="'+k+'">Export Waiting Times (CSV)</button><button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
+      return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="lv" data-a="wtexp" data-i="'+k+'">Export Waiting Times (CSV)</button>'+sessionBackupButton(k)+'<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
   }else{
     var act=S.sess,can=S.roster.length||(act&&allNames().length);
     out='<h2>Create Session</h2>'+(act?'<div class="cs"><b>'+esc(act.name)+'</b> <span class="rec">in progress</span><br><small class="rec">Started '+fd(act.start)+' · '+S.hist.length+' matches played</small><div class="lrow" style="margin:10px 0 0"><button class="lb" data-a="resume">Resume Session</button></div></div>':'')+
@@ -4060,7 +4187,7 @@ function lcounts(g){var C=scount(),act=activeNames().filter(function(n){return !
 function dlgOpts(grp){return present().filter(function(n){return S.p[n]&&elig(n,grp)})}
 function dlgSelects(grp,t,pre){var q=dlgOpts(grp),C=scount(),on={};S.games.forEach(function(x,k){if(x)x.forEach(function(n){on[n]=k+1})});var h=S.size/2,html='';
   for(var k=0;k<S.size;k++){if(k===0||k===h)html+='<div class="dtm '+(k?'b':'a')+'">Team '+(k?'B':'A')+'</div>';
-    html+='<select data-k="'+k+'" aria-label="Player '+(k+1)+'">'+q.map(function(n,j){return '<option value="'+esc(n)+'"'+((pre&&pre[k]?n===pre[k]:j===k)?' selected':'')+'>'+esc(n)+' ('+stars(S.p[n].s)+' '+S.p[n].r.toFixed(2)+(S.p[n].g?', '+(S.p[n].g==='M'?'man':'woman'):'')+(on[n]?', playing now':'')+' · '+sc0(C,n).t+(capOf(n)?'/'+capOf(n):'')+' matches'+(capHit(n,C)?', at limit':'')+')</option>'}).join('')+'</select>'}
+    html+='<select data-k="'+k+'" aria-label="Player '+(k+1)+'"><option value="">Choose player</option>'+q.map(function(n,j){return '<option value="'+esc(n)+'"'+((pre?n===pre[k]:j===k)?' selected':'')+'>'+esc(n)+' ('+stars(S.p[n].s)+' '+S.p[n].r.toFixed(2)+(S.p[n].g?', '+(S.p[n].g==='M'?'man':'woman'):'')+(on[n]?', playing now':'')+(S.p[n].pa?', Playing OFF':'')+' · '+sc0(C,n).t+(capOf(n)?'/'+capOf(n):'')+' matches'+(capHit(n,C)?', at limit':'')+')</option>'}).join('')+'</select>'}
   return html}
 function dlgRefresh(){var grp=$('#dg').value,t=$('#dt').value,cur=[].map.call(document.querySelectorAll('#dlgbody [data-k]'),function(x){return x.value}).filter(function(n){return elig(n,grp)});
   $('#dlgsel').innerHTML=dlgSelects(grp,t,fit(t,cur,grp));$('#dmsg').textContent=''}
@@ -4074,15 +4201,18 @@ function openDlg(court,grp,mqPre){
 }
 function confirmDlg(){
   var n=[].map.call(document.querySelectorAll('#dlgbody [data-k]'),function(s){return s.value}),c=+$('#dc').value,ty=$('#dt').value,grp=$('#dg').value;
-  if(n.length<S.size||new Set(n).size<n.length){$('#dmsg').textContent='Pick a different player for each spot.';return}
+  if(n.length<S.size||n.some(function(x){return !x})||new Set(n).size<n.length){$('#dmsg').textContent='Pick a different player for each spot.';return}
   if(n.some(function(x){return !elig(x,grp)})){$('#dmsg').textContent=grp==='b'?'Beginner matches are only for players rated 1.0–1.49.':'Open Skill matches are for players rated 1.5 and above.';return}
   if(!okType(n,ty)){$('#dmsg').textContent=({men:'Men’s',women:'Women’s',mixed:'Mixed',any:'Open'})[ty]+' matches need the right gender in every spot (mixed: one man and one woman per team). Set gender tags in the Players tab.';return}
   var off=n.filter(function(x){return S.queue.indexOf(x)<0||S.p[x].pa}),mq=($('#dmq')&&$('#dmq').checked)?1:0,limN=n.filter(function(x){return capDone(x)});
+  if(c<0&&!mq&&off.some(function(x){return S.p[x].pa})){ $('#dmsg').textContent='Playing OFF players can only be placed in a Marquee Match.';return}
   if(c>=0&&limN.length){$('#dmsg').textContent=limN[0]+' has reached their game limit. Raise the limit in the Players tab or pick someone else.';return}
   if(c>=0&&S.games[c]){$('#dmsg').textContent='Court '+(c+1)+' already has a match.';return}
-  if(c>=0&&off.length){$('#dmsg').textContent=off[0]+' is playing or paused right now. Add the match to the line-up instead.';return}
+  if(c>=0&&n.some(function(x){return S.queue.indexOf(x)<0||flat(S.games.filter(Boolean)).indexOf(x)>=0})){ $('#dmsg').textContent='A selected player is already on court or not waiting.';return}
+  if(c>=0&&off.length&&(!mq||!confirm('Assign this Marquee Match with OFF players: '+off.join(', ')+'? Their Playing toggles remain OFF.'))){$('#dmsg').textContent='OFF players can only be assigned manually to a Marquee Match.';return}
   if(c<0&&S.lineup.length>=60){$('#dmsg').textContent='You can line up up to 60 matches.';return}
-  if(c>=0){S.queue=S.queue.filter(function(x){return n.indexOf(x)<0});S.games[c]=n;S.hd[c]=-1;S.cm[c]={id:null,grp:grp,src:'manual',t:S.ct[c]||'any',mq:mq}}
+  if(c>=0&&mq){var mm={id:newMatchId(),t:ty,pl:n,src:'manual',grp:grp,mq:1,mqh:1};S.lineup.push(mm);var result=assignCourt(c,grp,false,mm);if(!result.ok){S.lineup=S.lineup.filter(function(m){return m.id!==mm.id});$('#dmsg').textContent=result.msg;return}}
+  else if(c>=0){S.queue=S.queue.filter(function(x){return n.indexOf(x)<0});S.games[c]=n;S.hd[c]=-1;S.cm[c]={id:null,grp:grp,src:'manual',t:S.ct[c]||'any',mq:mq}}
   else{S.lineup.push({t:ty,pl:n,src:'manual',grp:grp,mq:mq,mqh:mq});FLASH=S.lineup.length-1}
   $('#dlg').close();
 }
@@ -4472,6 +4602,12 @@ function buildShareCardSVG(el,title,date,sessionName,opt){
   function drawStars(x,y,n,sz,anchor){parts.push(svgStars(x,y,n,sz,anchor))}
   function line(x1,y1,x2,y2,color,width){parts.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+width+'"/>')}
   function txt(x,y,t,size,fill,weight,anchor){parts.push('<text x="'+x+'" y="'+y+'" font-family="Arial,Helvetica,sans-serif" font-size="'+size+'" font-weight="'+(weight||400)+'" fill="'+(fill||'#102D3B')+'"'+(anchor?' text-anchor="'+anchor+'"':'')+'>'+svgTextSafe(t)+'</text>')}
+  var measure=document.createElement('canvas').getContext('2d');
+  function fitted(x,y,t,size,fill,weight,anchor,width){
+    t=String(t||'');if(measure){measure.font=(weight||400)+' '+size+'px Arial';var w=measure.measureText(t).width;if(w>width)size=Math.max(10,Math.floor(size*width/w))}
+    while(t.length>1&&measure){measure.font=(weight||400)+' '+size+'px Arial';if(measure.measureText(t).width<=width)break;var cut=t.replace(/…$/,'');if(cut.length<=1){t='…';break}t=cut.slice(0,-1)+'…'}
+    txt(x,y,t,size,fill,weight,anchor);
+  }
   function avatar(cx,cy,r,photo,name){
     var id='cfPhotoClip'+(++clipNo),initials=(String(name||'P').trim().slice(0,2)||'P').toUpperCase();
     parts.push('<defs><clipPath id="'+id+'"><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'"/></clipPath></defs>');
@@ -4506,7 +4642,7 @@ function buildShareCardSVG(el,title,date,sessionName,opt){
       var top=mtop+k*(mh+mg),cy=top+mh/2,name=shareCellText(card.querySelector('.pname'))||'Player',
           starEl=card.querySelector('.stars'),starN=starEl?(+starEl.getAttribute('data-n')||0):0,
           label=shareCellText(card.querySelector('.pbadge'))||'Most Improved',metrics=shareCellText(card.querySelector('.pmetrics')),
-          nowEl=card.querySelector('.mi-cur b'),nowV=nowEl?shareCellText(nowEl):'',prevEl=card.querySelector('.mi-prev b'),prevV=prevEl?shareCellText(prevEl):'',
+          nowEl=card.querySelector('.mi-cur b'),nowV=nowEl?shareCellText(nowEl):'',prevEl=card.querySelector('.mi-prev b'),prevV=prevEl?shareCellText(prevEl):'',prevLab=shareCellText(card.querySelector('.mi-prev small'))||'Prev',nowLab=shareCellText(card.querySelector('.mi-cur small'))||'Now',
           mm=metrics.match(/^(\S+)\s*(.*)$/)||[],gain=mm[1]||'',sub=mm[2]||'',
           photo=sharePhotoSource(card.querySelector('img.portrait')),bx=pad+inner-384;
       rect(pad+5,top+7,inner,mh,'#DCCB95',null,22);
@@ -4515,18 +4651,18 @@ function buildShareCardSVG(el,title,date,sessionName,opt){
       parts.push('<g transform="translate('+(pad+24)+','+(cy-20.5*2.3)+') scale(2.3)">'+cfTrophy3D('sh'+k)+'</g>');
       avatar(pad+24+92+14+46,cy,43,photo,name);
       var tx=pad+24+92+14+92+20;
-      txt(tx,top+66,shareShort(name,17),28,'#102D3B',900);
-      if(starN)drawStars(tx,top+92,starN,20);
-      txt(tx,top+128,shareShort(label,30).toUpperCase(),14,'#8A6A10',800);
+      fitted(tx,top+66,name,25,'#102D3B',900,null,bx-tx-12);
+      if(starN)drawStars(tx,top+92,starN,Math.min(18,Math.floor((bx-tx-12)/Math.max(1,starN*1.2))));
+      fitted(tx,top+128,label.toUpperCase(),13,'#8A6A10',800,null,bx-tx-12);
       line(bx,top+26,bx,top+mh-26,'#D4A92D',1.5);
-      txt(bx+56,top+84,prevV,40,'#102D3B',900,'middle');
-      txt(bx+56,top+112,'PREV',15,'#71858A',800,'middle');
+      fitted(bx+56,top+84,prevV,29,'#102D3B',900,'middle',96);
+      fitted(bx+56,top+112,prevLab.toUpperCase(),13,'#71858A',800,'middle',96);
       line(bx+112,top+26,bx+112,top+mh-26,'#D4A92D',1.5);
-      txt(bx+168,top+84,nowV,40,'#102D3B',900,'middle');
-      txt(bx+168,top+112,'NOW',15,'#71858A',800,'middle');
+      fitted(bx+168,top+84,nowV,29,'#102D3B',900,'middle',96);
+      fitted(bx+168,top+112,nowLab.toUpperCase(),13,'#71858A',800,'middle',96);
       line(bx+224,top+26,bx+224,top+mh-26,'#D4A92D',1.5);
-      txt(bx+294,top+84,gain,40,'#1E7F5C',900,'middle');
-      txt(bx+294,top+112,shareShort(sub,24),16,'#516970',700,'middle');
+      fitted(bx+294,top+84,gain,29,'#1E7F5C',900,'middle',128);
+      fitted(bx+304,top+112,sub.replace(/^improvement · /,'Δ '),12,'#516970',700,'middle',146);
     });
     y=mtop+mn*mh+(mn-1)*mg+40;
   }
@@ -4584,7 +4720,7 @@ function buildShareCardSVG(el,title,date,sessionName,opt){
     var total=weights.reduce(function(a,b){return a+b},0);weights=weights.map(function(v){return v/total*inner});
     var isRatings=!!table.closest('#ratings'),hasPromo=isRatings&&rowPromos.some(Boolean),rh=hasPromo?62:52,hh=48;rect(pad,y,inner,hh,'#102D3B',null,10);
     /* every column (header and values) is centred in its column */
-    var xpos=pad;headers.forEach(function(h,i){txt(xpos+weights[i]/2,y+31,shareShort(h,18).toUpperCase(),15,'#FFFFFF',700,'middle');xpos+=weights[i]});
+    var xpos=pad;headers.forEach(function(h,i){fitted(xpos+weights[i]/2,y+31,h.toUpperCase(),15,'#FFFFFF',700,'middle',weights[i]-10);xpos+=weights[i]});
     y+=hh;
     var changeCol=headers.findIndex(function(h){return /change/i.test(h)}),levelCol=headers.findIndex(function(h){return /level/i.test(h)});
     rows.forEach(function(row,ri){rect(pad,y,inner,rh,ri%2?'#F2F6F4':'#FFFFFF','#E5ECE8',0);var xx=pad;
@@ -4594,12 +4730,12 @@ function buildShareCardSVG(el,title,date,sessionName,opt){
           var nameW=pname.length*font*.56,subW=promo?String(promo).length*12*.56:(sN?sN*13+(sN-1)*3:0),tw=Math.max(nameW,subW),gw=34+10+tw,gx=xx+18;
           avatar(gx+17,y+rh/2,16,rowPhotos[ri],playerNames[ri]||val);
           var tx=gx+44;
-          if(promo){txt(tx,y+25,pname,font,'#243D45',700);txt(tx,y+45,shareShort(promo,31),12,/Down/.test(promo)?'#C0392B':'#1D7A46',700)}
-          else if(sN){txt(tx,y+22,pname,font,'#243D45',700);drawStars(tx,y+37,sN,13)}
-          else txt(tx,y+Math.round(rh/2)+6,pname,font,'#243D45',700)}
+          if(promo){fitted(tx,y+25,pname,font,'#243D45',700,null,weights[i]-72);fitted(tx,y+45,promo,12,/Down/.test(promo)?'#C0392B':'#1D7A46',700,null,weights[i]-72)}
+          else if(sN){fitted(tx,y+22,pname,font,'#243D45',700,null,weights[i]-72);drawStars(tx,y+37,sN,13)}
+          else fitted(tx,y+Math.round(rh/2)+6,pname,font,'#243D45',700,null,weights[i]-72)}
         else{var cellFill='#243D45',cellWeight=i===1?700:600;if(isRatings&&i===changeCol){if(/[▲+]/.test(val))cellFill='#16834A';else if(/[▼−-]/.test(val))cellFill='#C23B3B';else cellFill='#71858A';cellWeight=800}
           if(i===levelCol&&rowStars[ri])drawStars(mid,y+Math.round(rh/2),rowStars[ri],17,'middle');
-          else txt(mid,y+Math.round(rh/2)+6,shareShort(val,weights[i]<90?7:weights[i]<150?13:25),font,cellFill,cellWeight,'middle')}
+          else fitted(mid,y+Math.round(rh/2)+6,val,font,cellFill,cellWeight,'middle',weights[i]-12)}
         xx+=weights[i]});y+=rh});
     if(!(opt&&opt.top10)&&table.querySelectorAll('tbody tr').length>rows.length+Object.keys(podHide).length)txt(pad,y+26,'Showing the first '+rows.length+' players',14,'#71858A',600);
     y+=40;
@@ -4786,7 +4922,7 @@ function render(){
     R('Courts','Number of courts available for this session.',G('<button data-a="courts" data-v="-1" aria-label="Fewer courts">−</button><b>'+S.courts+'</b><button data-a="courts" data-v="1" aria-label="More courts">+</button>','settings-stepper'),0,'setting-courts')+
     R('Format','Choose singles or doubles play.',G(b('fmt',4,'Doubles',S.size===4)+b('fmt',2,'Singles',S.size===2)),0,'setting-format')+
     R('Match Mode',HINT[S.mode]||HINT.balanced,G([['balanced','SmartFlow'],['line','FIFO'],['skill','Skill Match'],['record','Win/Loss']].map(function(m){return b('mode',m[0],m[1],S.mode===m[0])}).join(''),'settings-mode-options')+skillSubHTML(),3,'setting-mode')+
-    R('Partner Rotation','Strict: every player partners with every other player before any pair plays together again (works in all four Match Modes). Standard: repeated partners are only discouraged. Strict may let a player wait slightly longer when it avoids a repeat partner.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-mode setting-rot')+
+    R('Partner & Opponent Rotation','Strict: searches all eligible active players and prioritizes new teammates and opponents while respecting waiting time, rest, game limits and match type. Repeats may still be necessary. Standard: repeated partners and opponents are only discouraged.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-mode setting-rot')+
     R('Lock In Partners','Locked pairs always play on the same team and are lined up together. Applies to matches created from now on: tap Generate or Add matches again to apply it to matches already lined up. Doubles only. In a Mixed match two players of the same gender cannot be teammates.',lockHTML(),3,'setting-mode setting-lock')+
     R('Auto-Assign Line-Up to Courts','ON: when a match ends and you pick the winner, the next line-up match is put on that court automatically. OFF: the court stays empty until you tap Use Court / Use This Court or Pick Players.',T('autoasg',autoAsgOn(),'Auto-assign line-up to courts'),0,'setting-autoasg')+
     R('Match Time','Minutes per game. Set to 0 to turn the timer off.','<input id="mins" type="number" inputmode="numeric" min="0" max="120" value="'+S.mins+'" aria-label="Match time in minutes, 0 turns the timer off">',0,'setting-time')+
@@ -4886,7 +5022,9 @@ document.addEventListener('click',function(e){
   else if(a==='pause'){var pn=b.dataset.n;if(S.p[pn]){if(S.p[pn].pa&&S.p[pn].cl){S.p[pn].cap=0;S.p[pn].cl=0;msg(pn+' had reached their game limit. The limit was removed so they can play again.')}setAvail(pn,!!S.p[pn].pa)}}
   else if(a==='newsess'){if(S.sess&&!was)armed=true;else startSession()}
   else if(a==='endsess'){if(was)endSession();else armed=true}
-  else if(a==='delses'){if(wd===i){var dsx=S.sessions.splice(i,1)[0];if(dsx)(S.dels=S.dels||[]).push(sessKey(dsx))}else delIdx=i}
+  else if(a==='session-backup'){backupCompletedSession(i);return}
+  else if(a==='session-restore'){chooseSessionRestore();return}
+  else if(a==='delses'){if(wd===i){var dsx=S.sessions.splice(i,1)[0];if(dsx)markSessionOp(sessKey(dsx),'delete')}else delIdx=i}
   else if(a==='htab'){S.htab=v;if(v==='feedback'||v==='analytics'){FB_ERR='';loadFeedback(false)}if(v==='loyalty'){LOYALTY_ERROR='';LOYALTY_LOADED=false;LOYALTY_LOADING=false}}
   else if(a==='analytics-range'){S.analyticsRange=v==='monthly'?'monthly':'weekly';S.analyticsFrom='';S.analyticsTo='';S.analyticsDate='';save();sess();return}
   else if(a==='analytics-date-clear'){S.analyticsFrom='';S.analyticsTo='';save();sess();return}
@@ -4901,7 +5039,7 @@ document.addEventListener('click',function(e){
   else if(a==='lauto')S.lineup[i].pl=null;
   else if(a==='fs')fsOn();
   else if(a==='fsx')fsOff();
-  else if(a==='lmq'){var lmq=S.lineup[i];if(lmq){if(!lmq.mq){lmq.mq=1;lmq.mqh=1;msg('Moved to the Marquee Match Line-Up.')}else{lmq.mq=0;lmq.mqh=0}}}
+  else if(a==='lmq'){var lmq=S.lineup[i];if(lmq){if(!lmq.mq){lmq.mq=1;lmq.mqh=1;lmq.src='manual';msg('Moved to the Marquee Match Line-Up.')}else{lmq.mq=0;lmq.mqh=0}}}
   else if(a==='lmqp'){var lmp=S.lineup[i];if(lmp&&lmp.mq){lmp.mqh=1;msg('Moved to the Marquee Match Line-Up.')}}
   else if(a==='lrefresh'){msg(refreshLineup())}
   else if(a==='mqnext'){var nx1=S.lineup[i];if(nx1){lposTo(i,1);msg('Moved to Up Next.')}}
@@ -4938,7 +5076,7 @@ document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.
 document.addEventListener('change',function(e){if(e.target&&e.target.dataset&&e.target.dataset.loyaltyAsset){loyaltyAssetChanged(e.target);return}});
 document.addEventListener('change',function(e){var t=e.target;if(!t||t.id!=='loy-vm-award')return;var l=document.getElementById('loy-vm-label'),k=t.value,vc=lxVc(LOYALTY_CONFIG),prev=l&&l.dataset.auto||'';if(l&&k!=='manual'&&vc.awards[k]&&(!l.value.trim()||l.value===prev)){l.value=vc.awards[k].label;l.dataset.auto=vc.awards[k].label}else if(l&&k==='manual'&&l.value===prev){l.value='';l.dataset.auto=''}});
 document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#loyalty-designer')){drawLoyaltyPreview()}});
-document.addEventListener('click',function(e){var b=e.target.closest('[data-loyalty]');if(!b)return;var a=b.dataset.loyalty;if(a==='save'){saveLoyaltyProgram(true)}else if(a==='draft'){saveLoyaltyProgram(false)}else if(a==='reset'){if(!confirm('Restore the default Club Rewards card design? Your current saved design will be replaced when you publish.'))return;LOYALTY_CONFIG=Object.assign({},LOYALTY_DEFAULTS);LOYALTY_FILES={};LOYALTY_LOADED=true;LOYALTY_LOADING=false;render()}else if(a==='new-link'){loyaltyMakeRegistrationLink()}else if(a==='copy-link'){var x=document.getElementById('loy-reg-url');if(x){x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){b.textContent='Copied'}).catch(function(){document.execCommand('copy')});else document.execCommand('copy')}}else if(a==='voucher-approve'||a==='voucher-cancel'){lxVoucherAction(b.dataset.id,a==='voucher-approve'?'approve':'cancel')}else if(a==='vd-remove'){var kk=b.dataset.k||'default',vd2=LOYALTY_CONFIG.voucherDesign=Object.assign({},LOYALTY_CONFIG.voucherDesign||{});vd2.images=Object.assign({},vd2.images||{});vd2.images[kk]='';delete LOYALTY_FILES['vd_'+kk];vdRefreshSlot(kk);drawVoucherPreview()}else if(a==='voucher-issue'){lxVoucherIssue()}else if(a==='redeem'){redeemLoyaltyReward()}else if(a==='reward-preset'){var rl=document.getElementById('loy-reward-label');if(rl){rl.value=b.dataset.v||'';drawLoyaltyPreview()}}else if(a==='reload'){LOYALTY_LOADED=false;LOYALTY_LOADING=false;LOYALTY_ERROR='';render()} });
+document.addEventListener('click',function(e){var b=e.target.closest('[data-loyalty]');if(!b)return;var a=b.dataset.loyalty;if(a==='save'){saveLoyaltyProgram(true)}else if(a==='draft'){saveLoyaltyProgram(false)}else if(a==='reset'){if(!confirm('Restore the default Club Rewards card design? Your current saved design will be replaced when you publish.'))return;LOYALTY_CONFIG=Object.assign({},LOYALTY_DEFAULTS);LOYALTY_FILES={};LOYALTY_LOADED=true;LOYALTY_LOADING=false;render()}else if(a==='new-link'){loyaltyMakeRegistrationLink()}else if(a==='copy-link'){var x=document.getElementById('loy-reg-url');if(x){x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){b.textContent='Copied'}).catch(function(){document.execCommand('copy')});else document.execCommand('copy')}}else if(a==='voucher-approve'||a==='voucher-cancel'||a==='voucher-delete'){lxVoucherAction(b.dataset.id,a==='voucher-approve'?'approve':a==='voucher-delete'?'delete':'cancel')}else if(a==='vd-remove'){var kk=b.dataset.k||'default',vd2=LOYALTY_CONFIG.voucherDesign=Object.assign({},LOYALTY_CONFIG.voucherDesign||{});vd2.images=Object.assign({},vd2.images||{});vd2.images[kk]='';delete LOYALTY_FILES['vd_'+kk];vdRefreshSlot(kk);drawVoucherPreview()}else if(a==='voucher-issue'){lxVoucherIssue()}else if(a==='redeem'){redeemLoyaltyReward()}else if(a==='reward-preset'){var rl=document.getElementById('loy-reward-label');if(rl){rl.value=b.dataset.v||'';drawLoyaltyPreview()}}else if(a==='reload'){LOYALTY_LOADED=false;LOYALTY_LOADING=false;LOYALTY_ERROR='';render()} });
 
 document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#loyalty-designer')){drawLoyaltyPreview();drawVoucherPreview()}if(e.target&&e.target.closest&&e.target.closest('#voucher-designer,#voucher-preview-wrap,.loy-voucher-box')){drawVoucherPreview()}if(e.target.id==='feedback-search'){FB_QUERY=e.target.value;var p0=e.target.selectionStart;sess();var q0=document.getElementById('feedback-search');if(q0){q0.focus();q0.setSelectionRange(p0,p0)}return}if(e.target.id==='sn'){S.nsn=e.target.value;save();return}var d=e.target.dataset;if(d.sc!=null){var i=+d.i;S.sc[i]=S.sc[i]||['',''];S.sc[i][+d.sc]=e.target.value;save()}});
 
@@ -5317,11 +5455,11 @@ function lxVoucherPanel(){
   if(LOYALTY_VOUCHER_ERR)out+='<div class="loy-error">'+esc(LOYALTY_VOUCHER_ERR)+'</div>';
   var pend=list.filter(function(v){return v.status==='pending'}).length;
   if(pend)out+='<div class="loy-status">'+pend+' voucher'+(pend===1?'':'s')+' waiting for your approval.</div>';
-  out+=list.length?'<div class="tbw ph-directory-scroll"><table class="ph-directory-table lx-vtable"><thead><tr><th>Player</th><th>Award</th><th>Reward</th><th>Code</th><th>Status</th><th>Valid until</th><th>Actions</th></tr></thead><tbody>'+list.map(function(v){var act=v.status==='pending'?'<button type="button" class="lb" data-loyalty="voucher-approve" data-id="'+esc(v.id)+'">Approve</button><button type="button" class="lv" data-loyalty="voucher-cancel" data-id="'+esc(v.id)+'">Decline</button>':v.status==='available'?'<button type="button" class="lv" data-loyalty="voucher-cancel" data-id="'+esc(v.id)+'">Cancel</button>':'';return '<tr><td><b>'+esc(v.player_name||'Player')+'</b></td><td>'+esc(lxAwardTitle(v.award_type))+(v.session_name?'<br><small class="loy-muted">'+esc(v.session_name)+'</small>':'')+'</td><td>'+esc(v.label||'')+'</td><td><span class="lx-cardno">'+esc(v.code||'')+'</span></td><td>'+esc(stl[v.status]||v.status)+'</td><td>'+(v.expires_at?new Date(v.expires_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'–')+'</td><td><div class="ph-actions-inline">'+act+'</div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="loy-muted">No vouchers yet. Turn on Winner Vouchers above, save, and they appear here after a session ends.</p>';
+  out+=list.length?'<div class="tbw ph-directory-scroll"><table class="ph-directory-table lx-vtable"><thead><tr><th>Player</th><th>Award</th><th>Reward</th><th>Code</th><th>Status</th><th>Valid until</th><th>Actions</th></tr></thead><tbody>'+list.map(function(v){var act=(v.status==='pending'?'<button type="button" class="lb" data-loyalty="voucher-approve" data-id="'+esc(v.id)+'">Approve</button>':'')+'<button type="button" class="delb" data-loyalty="voucher-delete" data-id="'+esc(v.id)+'">Delete</button>';return '<tr><td><b>'+esc(v.player_name||'Player')+'</b></td><td>'+esc(lxAwardTitle(v.award_type))+(v.session_name?'<br><small class="loy-muted">'+esc(v.session_name)+'</small>':'')+'</td><td>'+esc(v.label||'')+'</td><td><span class="lx-cardno">'+esc(v.code||'')+'</span></td><td>'+esc(stl[v.status]||v.status)+'</td><td>'+(v.expires_at?new Date(v.expires_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'–')+'</td><td><div class="ph-actions-inline">'+act+'</div></td></tr>'}).join('')+'</tbody></table></div>':'<p class="loy-muted">No vouchers yet. Turn on Winner Vouchers above, save, and they appear here after a session ends.</p>';
   out+='<h3>Give a voucher by hand</h3><div class="loy-grid"><label class="loy-field">Player<select id="loy-vm-player"><option value="">Choose a player…</option>'+profs.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.display_name||'Player')+'</option>'}).join('')+'</select></label><label class="loy-field">Award<select id="loy-vm-award"><option value="manual">Given by organizer</option>'+LX_AWARDS.map(function(k){return '<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</select></label><label class="loy-field">Reward<input id="loy-vm-label" maxlength="40" placeholder="Free Drink"></label><label class="loy-field">Valid for (days, blank = default)<input id="loy-vm-days" type="number" inputmode="numeric" min="0" max="365" placeholder="'+lxVc(LOYALTY_CONFIG).expiryDays+'"></label></div><button type="button" class="lb" data-loyalty="voucher-issue">Issue Voucher</button><div id="loy-vm-note" aria-live="polite"></div>';
   return out}
 function lxVoucherRefresh(){LOYALTY_LOADED=false;LOYALTY_LOADING=false;if(S.htab==='loyalty')loyaltyHub()}
-function lxVoucherAction(id,action){if(!id)return;tok().then(function(t){return api('/rest/v1/rpc/cf_set_voucher_status',{m:'POST',b:{p_id:id,p_action:action},tok:t})}).then(function(){lxVoucherRefresh()}).catch(function(e){LOYALTY_VOUCHER_ERR=e.message||'Could not update the voucher';LOYALTY_VOUCHERS=LOYALTY_VOUCHERS||[];loyaltyHub()})}
+function lxVoucherAction(id,action){if(!id)return;if(action==='delete'){var v=(LOYALTY_VOUCHERS||[]).find(function(x){return x.id===id});if(!v)return;if(!confirm('Delete '+(v.label||'this voucher')+' for '+(v.player_name||'this player')+'? It will disappear from both voucher lists and its code cannot be redeemed. This cannot be undone.'))return}tok().then(function(t){return api('/rest/v1/rpc/cf_set_voucher_status',{m:'POST',b:{p_id:id,p_action:action},tok:t})}).then(function(){if(action==='delete'){LOYALTY_VOUCHERS=(LOYALTY_VOUCHERS||[]).filter(function(v){return v.id!==id});LOYALTY_NOTE='Voucher deleted.'}lxVoucherRefresh()}).catch(function(e){LOYALTY_VOUCHER_ERR=e.message||'Could not update the voucher';LOYALTY_VOUCHERS=LOYALTY_VOUCHERS||[];loyaltyHub()})}
 function lxVoucherIssue(){var pid=(document.getElementById('loy-vm-player')||{}).value||'',label=((document.getElementById('loy-vm-label')||{}).value||'').trim(),dv=(document.getElementById('loy-vm-days')||{}).value,note=document.getElementById('loy-vm-note');if(!pid||!label){if(note){note.className='loy-error';note.textContent='Choose a player and type the reward.'}return}var days=String(dv||'').trim()===''?null:Math.max(0,Math.min(365,parseInt(dv,10)||0)),aw=(document.getElementById('loy-vm-award')||{}).value||'manual',body={p_profile_id:pid,p_label:label,p_expiry_days:days};if(aw!=='manual'&&LX_AWARDS.some(function(k){return k[0]===aw}))body.p_award_type=aw;tok().then(function(t){return api('/rest/v1/rpc/cf_organizer_issue_voucher',{m:'POST',b:body,tok:t})}).then(function(r){var d=Array.isArray(r)?r[0]:r;LOYALTY_NOTE='Voucher issued'+(aw!=='manual'?' ('+lxAwardTitle(aw)+')':'')+'. Code: '+(d&&d.code||'');lxVoucherRefresh()}).catch(function(e){if(note){note.className='loy-error';note.textContent=/p_award_type|could not find|PGRST202|schema cache/i.test(String(e&&e.message||e))?'Could not issue this award. Please retry.':e.message}})}
 function drawLoyaltyPreview(){var form=document.getElementById('loyalty-designer'),target=document.getElementById('loyalty-card-preview');if(!form||!target)return;var cfg=loyaltyConfigFromForm();target.innerHTML=loyaltyCardMarkup(cfg,'Sample Player','CF-SAMPLE1234',4,0,'CF-SAMPLE1234','founding')}
 function loyaltyConfigFromForm(){var c=Object.assign({},LOYALTY_DEFAULTS,LOYALTY_CONFIG||{}),active=document.getElementById('loy-active');if(active)c.isActive=!!active.checked;[['loy-club-name','clubName'],['loy-program-name','programName'],['loy-reward-label','rewardLabel'],['loy-color-one','backgroundColor1'],['loy-color-two','accentColor']].forEach(function(pair){var el=document.getElementById(pair[0]);if(el)c[pair[1]]=el.value||c[pair[1]]});c.backgroundColor1=loyaltySafeHex(c.backgroundColor1||c.primaryColor,'#0F2B3A');c.accentColor=loyaltySafeHex(c.accentColor||c.stampEarnedColor,'#D9E84B');c.primaryColor=c.backgroundColor1;c.backgroundColor2=lxDark(c.backgroundColor1,.35);c.secondaryColor=c.backgroundColor2;c.textColor=lxInk(c.backgroundColor1);c.mutedTextColor=lxMix(c.textColor,c.backgroundColor1,.22);c.stampEarnedColor=c.accentColor;c.stampEmptyColor=c.textColor;var st=document.getElementById('loy-stamp-target');if(st){var sn=parseInt(st.value,10);c.stampTarget=sn>=3&&sn<=20?sn:lxTarget(c)}else c.stampTarget=lxTarget(c);if(document.getElementById('loy-v-enabled')){var gv=function(id){var e=document.getElementById(id);return e?e.value:''},ck=function(id){var e=document.getElementById(id);return !!(e&&e.checked)},vv={enabled:ck('loy-v-enabled'),expiryDays:Math.max(0,Math.min(365,parseInt(gv('loy-v-days'),10)||0)),minPlayers:Math.max(0,Math.min(100,parseInt(gv('loy-v-minp'),10)||0)),minMatches:Math.max(0,Math.min(50,parseInt(gv('loy-v-minm'),10)||0)),ties:gv('loy-v-ties')==='first'?'first':'all',onePerPlayer:gv('loy-v-one')!=='0',approval:gv('loy-v-appr')==='manual'?'manual':'auto',awards:{}};LX_AWARDS.forEach(function(k){vv.awards[k[0]]={on:ck('loy-v-on-'+k[0]),label:(gv('loy-v-label-'+k[0])||'').replace(/\s+/g,' ').trim().slice(0,40)||'Free Session'}});c.vouchers=vv}if(document.getElementById('loy-vd-message')){var md=document.querySelector('input[name="loy-vd-mode"]:checked'),old=(LOYALTY_CONFIG&&LOYALTY_CONFIG.voucherDesign)||{},g2=function(id){var e=document.getElementById(id);return e?e.value:''};c.voucherDesign=lxVd({logoUrl:c.logoUrl,clubName:c.clubName,voucherDesign:{mode:md?md.value:'builder',color1:g2('loy-vd-color1'),color2:g2('loy-vd-color2'),message:g2('loy-vd-message'),images:old.images||{}}})}return c}
@@ -5670,7 +5808,7 @@ function SYNCset(t){SYNC=t;var el=$('#syncst');if(el){el.textContent=t;el.setAtt
 /* v98: ask the CourtFlow API only for the version stamp (a few bytes). The whole data row is downloaded only when it really changed. */
 function pullMeta(){return tok().then(function(t){return api('/rest/v1/cf_state?select=updated_at&user_id=eq.'+USER.id,{tok:t})}).then(function(r){return r&&r[0]?r[0].updated_at:null})}
 /* True when this device holds saved sessions the cloud copy does not have and that were not deleted/reset on purpose. */
-function localHasExtra(c){var have={},dels=cfUnion(S.dels,c.dels),rst=Math.max(S.rstAt||0,c.rstAt||0);(c.sessions||[]).forEach(function(x){have[sessKey(x)]=1});return (S.sessions||[]).some(function(x){var k=sessKey(x);return !have[k]&&dels.indexOf(k)<0&&!(rst&&(x.end||0)<=rst)})}
+function localHasExtra(c){var have={},dels=sessionDels(S,c),rst=Math.max(S.rstAt||0,c.rstAt||0);(c.sessions||[]).forEach(function(x){have[sessKey(x)]=1});return (S.sessions||[]).some(function(x){var k=sessKey(x);return !have[k]&&dels.indexOf(k)<0&&!(rst&&(x.end||0)<=rst)})}
 var LAST_SWEEP=0;
 function sweepSoon(){if(!SWP&&Date.now()-LAST_SWEEP<1800000)return Promise.resolve();LAST_SWEEP=Date.now();return liveSweep()}
 function pull(){return tok().then(async function(t){var path='/rest/v1/cf_state?select=data,updated_at&user_id=eq.'+USER.id,r;try{r=await api(path+'&photo_refs=1',{tok:t})}catch(e){if(e.status!==400)throw e;r=await api(path,{tok:t})}if(!r||!r[0])return null;return {data:await cfPhotoRestore(r[0].data,t),updated_at:r[0].updated_at}})}

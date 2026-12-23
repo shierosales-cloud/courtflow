@@ -70,7 +70,7 @@ async function vouchers(env:FirebaseEnv,owner:string){
   return (await env.DB.prepare(`SELECT v.id,v.player_profile_id,p.display_name AS player_name,v.award_type,v.label,v.session_name,v.redemption_code AS code,
     CASE WHEN v.status='available' AND v.expires_at IS NOT NULL AND v.expires_at<? THEN 'expired' ELSE v.status END AS status,
     v.issued_at,v.expires_at,v.redeemed_at FROM cf_loyalty_vouchers v JOIN cf_player_profiles p ON p.id=v.player_profile_id AND p.owner_id=v.owner_id
-    WHERE v.owner_id=? ORDER BY v.issued_at DESC LIMIT 200`).bind(now(),owner).all()).results;
+    WHERE v.owner_id=? AND v.deleted_at IS NULL ORDER BY v.issued_at DESC LIMIT 200`).bind(now(),owner).all()).results;
 }
 async function enroll(env:FirebaseEnv,owner:string,d:Data){
   const player=id(d.p_player_id),type=membership(d.p_membership_type===undefined?"pay-per-play":d.p_membership_type);
@@ -182,8 +182,9 @@ async function issueSession(env:FirebaseEnv,owner:string,d:Data){
 async function voucherStatus(env:FirebaseEnv,owner:string,d:Data){
   const vid=id(d.p_id),action=str(d.p_action);
   let q:D1PreparedStatement;
-  if(action==="approve")q=env.DB.prepare("UPDATE cf_loyalty_vouchers SET status='available',expires_at=? WHERE id=? AND owner_id=? AND status='pending' RETURNING id").bind(expires(expiryDays(await voucherSettings(env,owner))),vid,owner);
-  else if(action==="cancel")q=env.DB.prepare("UPDATE cf_loyalty_vouchers SET status='cancelled' WHERE id=? AND owner_id=? AND status IN ('pending','available') RETURNING id").bind(vid,owner);
+  if(action==="approve")q=env.DB.prepare("UPDATE cf_loyalty_vouchers SET status='available',expires_at=? WHERE id=? AND owner_id=? AND status='pending' AND deleted_at IS NULL RETURNING id").bind(expires(expiryDays(await voucherSettings(env,owner))),vid,owner);
+  else if(action==="cancel")q=env.DB.prepare("UPDATE cf_loyalty_vouchers SET status='cancelled' WHERE id=? AND owner_id=? AND status IN ('pending','available') AND deleted_at IS NULL RETURNING id").bind(vid,owner);
+  else if(action==="delete")q=env.DB.prepare("UPDATE cf_loyalty_vouchers SET deleted_at=? WHERE id=? AND owner_id=? AND deleted_at IS NULL RETURNING id").bind(now(),vid,owner);
   else fail(400,"Unknown voucher action");
   if(!await q.first())fail(404,"Voucher not found or already finished");return true;
 }
@@ -195,7 +196,7 @@ async function redeem(env:FirebaseEnv,owner:string,d:Data){
       WHERE owner_id=?2 AND upper(redemption_code)=?4 AND status='available'
       RETURNING id AS reward_id,redeemed_at,(SELECT p.display_name FROM cf_loyalty_members m JOIN cf_player_profiles p ON p.id=m.player_profile_id AND p.owner_id=m.owner_id WHERE m.id=cf_loyalty_rewards.member_id AND m.owner_id=?2) AS player_name`).bind(at,owner,name,code),
     env.DB.prepare(`UPDATE cf_loyalty_vouchers SET status='redeemed',redeemed_at=?1,redeemed_by=?2,redeemed_session_name=?3
-      WHERE owner_id=?2 AND upper(redemption_code)=?4 AND status='available' AND (expires_at IS NULL OR expires_at>?1)
+      WHERE owner_id=?2 AND upper(redemption_code)=?4 AND status='available' AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at>?1)
       AND NOT EXISTS(SELECT 1 FROM cf_loyalty_rewards WHERE owner_id=?2 AND upper(redemption_code)=?4 AND redeemed_at=?1 AND status='redeemed')
       RETURNING id AS reward_id,redeemed_at,label,(SELECT p.display_name FROM cf_player_profiles p WHERE p.id=cf_loyalty_vouchers.player_profile_id AND p.owner_id=?2) AS player_name`).bind(at,owner,name,code),
   ]);
