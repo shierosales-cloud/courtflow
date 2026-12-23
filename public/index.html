@@ -3834,6 +3834,41 @@ function analyticsHTML(){
     '</div><section class="analytics-section"><div class="analytics-section-head"><div><h3>Most Attended Players</h3><p class="lbn">Ranked by sessions attended during this period.</p></div><span class="analytics-count">'+a.players.length+' players</span></div><div class="tbw analytics-table"><table><thead><tr><th>#</th><th>Player</th><th class="n">Sessions Attended</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+waitSectionHTML(a,window.label)+
     '<p class="analytics-note">Attendance counts only players who completed at least one match in a session. Players who were added, activated or waiting but never finished a match are not counted. Older sessions use the attendance information available in their saved records. Player satisfaction is calculated only from feedback submissions received '+(custom?'during the selected date range.':'during the selected period.')+'</p></div>';
 }
+function recoveredSessionDetails(x,k){
+  var text=function(v){return esc(String(v==null?'':v))};
+  var rate=function(v){return typeof v==='number'&&isFinite(v)?v.toFixed(2):'—'};
+  var players=x.p||[],aw=x.recoveredAwards||{};
+
+  var table=function(g,title){
+    var rows=players.filter(function(p){
+      return p.gender===g
+    }).slice().sort(function(a,b){
+      return a.genderRank-b.genderRank
+    });
+
+    if(!rows.length)return '';
+
+    return '<h3>'+title+'</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th><th>Prev</th><th>Now</th></tr></thead><tbody>'+rows.map(function(p){
+
+      var name=text(p.n);
+
+      if(p.originalName&&p.originalName!==p.n)
+        name+=' <small class="rec">('+text(p.originalName)+')</small>';
+
+      return '<tr><td>'+text(p.genderRank)+'</td><td>'+name+'</td><td>'+text(p.w+p.l)+'</td><td>'+text(p.w)+'</td><td>'+text(p.l)+'</td><td>'+rate(p.oldR)+'</td><td>'+rate(p.r)+'</td></tr>';
+
+    }).join('')+'</tbody></table></div>';
+  };
+
+  return '<details data-k="'+text(x.start)+'"'+(opened[x.start]?' open':'')+'><summary><b>'+text(x.name)+'</b> · '+text(fd(x.start))+' · Recovered</summary>'+
+    '<div class="sm"><div><b>'+text(x.recoveredMatchCount)+'</b><span>Matches (recovered)</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div></div>'+
+    '<p class="rec">Recovered from original standings and ratings. Individual match scores, pairings and waiting times are unavailable. Session times are approximate.</p>'+
+    '<p class="rec"><b>Men’s MVP:</b> '+text(aw.mensMvp)+' · <b>Women’s MVP:</b> '+text(aw.womensMvp)+' · <b>Most Improved:</b> '+text(aw.mostImproved)+'</p>'+
+    table('W','Women’s Leaderboard &amp; Ratings')+
+    table('M','Men’s Leaderboard &amp; Ratings')+
+    '<p class="rec">These are historical session ratings, not current player ratings.</p>'+
+    '<button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>';
+}
 function sess(){
   var out;
   if(S.htab==='profiles'){
@@ -3847,6 +3882,7 @@ function sess(){
     out=analyticsHTML();
   }else if(S.htab==='prev'){
     out='<h2>Previous Sessions</h2>'+postRecapHTML()+(S.sessions.length?S.sessions.map(function(x,k){
+      if(x.reconstructed===true&&Number.isSafeInteger(x.recoveredMatchCount))return recoveredSessionDetails(x,k);
       var sps=pstats(x.m),r=x.p.map(function(p){var q=sps[p.n]||{pf:0,pa:0};return {n:p.n,w:p.w,l:p.l,r:p.r,g:p.w+p.l,pf:q.pf,pd:q.pf-q.pa}}).sort(function(a,b){return rankCmp(a,b)||a.n.localeCompare(b.n)}),rk=ranksFor(r);
       return '<details data-k="'+x.start+'"'+(opened[x.start]?' open':'')+'><summary><b>'+esc(x.name)+'</b> · '+fd(x.start)+'</summary><div class="sm"><div><b>'+x.m.length+'</b><span>Matches</span></div><div><b>'+attendanceNamesForSession(x).length+'</b><span>Players</span></div><div><b>'+(r.length?r.filter(function(q,k){return rk[k].r===1}).map(function(q){return esc(q.n)}).join(' &amp; '):'–')+'</b><span>Top Rated</span></div></div><h3>Leaderboard</h3><div class="tbw"><table><thead><tr><th>#</th><th>Player</th><th>Games</th><th>Won</th><th>Lost</th></tr></thead><tbody>'+r.map(function(p,k){var q=rk[k];return '<tr><td>'+(q.tie?'T'+q.r:q.r)+'</td><td>'+esc(p.n)+'</td><td>'+(p.w+p.l)+'</td><td>'+p.w+'</td><td>'+p.l+'</td></tr>'}).join('')+'</tbody></table></div><h3>Matches</h3>'+(x.m.length?'<ul class="ml">'+x.m.map(function(m,k){return mcard(m,-1,x.m.length-k)}).join('')+'</ul>':'<p class="empty-q">No matches recorded.</p>')+'<button class="lv" data-a="wtexp" data-i="'+k+'">Export Waiting Times (CSV)</button><button class="delb'+(delIdx===k?' arm':'')+'" data-a="delses" data-i="'+k+'">'+(delIdx===k?'Tap Again to Delete This Session':'Delete Session')+'</button></details>'}).join(''):'<p class="empty-q">Saved sessions will appear here once you end a session.</p>');
   }else{

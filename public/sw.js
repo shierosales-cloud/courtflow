@@ -2,7 +2,7 @@
  * Never resolve respondWith() with undefined: Safari requires a Response.
  */
 'use strict';
-var CACHE_NAME = 'courtflow-v153-state-photo-refs';
+var CACHE_NAME = 'courtflow-recovered-session-display-v1';
 var CORE_FILES = [
   './',
   'index.html',
