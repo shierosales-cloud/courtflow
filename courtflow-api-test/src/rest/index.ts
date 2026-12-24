@@ -94,6 +94,16 @@ function timestamp(value: unknown): string {
   );
 }
 
+// A cloud version is an opaque compare-and-set token. Validate the client timestamp
+// but match exactly what was returned by D1, including legacy fractional precision.
+// Allocate a strictly newer canonical version on the server for each successful write.
+function nextStateVersion(previous?: string): string {
+  const candidate = timestamp(new Date().toISOString());
+  if (!previous) return candidate;
+  const prior = timestamp(previous);
+  return candidate > prior ? candidate : timestamp(new Date(Date.parse(prior) + 1).toISOString());
+}
+
 function liveCode(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -386,7 +396,8 @@ async function stateEndpoint(
       throw new AuthError(403, "Account access denied");
     }
 
-    const updatedAt = timestamp(payload.updatedAt);
+    timestamp(payload.updatedAt); // Retain request validation.
+    const updatedAt = nextStateVersion();
     await checkPhotoRefs(env,uid,payload.raw);
     const row = await env.DB.prepare(
       `INSERT INTO cf_state (user_id, data, updated_at)
@@ -421,7 +432,8 @@ async function stateEndpoint(
       throw new AuthError(400, "Missing state version");
     }
 
-    const expected = timestamp(seen.slice(3));
+    const expected = seen.slice(3);
+    timestamp(expected); // Validate syntax, not the equality token.
     const payload = await readPayload(request, env);
 
     if (
@@ -432,7 +444,8 @@ async function stateEndpoint(
       throw new AuthError(403, "Account access denied");
     }
 
-    const updatedAt = timestamp(payload.updatedAt);
+    timestamp(payload.updatedAt); // Retain request validation.
+    const updatedAt = nextStateVersion(expected);
     await checkPhotoRefs(env,uid,payload.raw);
     const row = await env.DB.prepare(
       `UPDATE cf_state

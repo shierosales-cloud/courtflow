@@ -2649,7 +2649,7 @@ async function cfWrite(t,data,seen){
 function save(){
   if(!USER)return;
   var g=sig();
-  if(lastStr===undefined)lastStr=g;else if(g!==lastStr){lastStr=g;S.ts=Date.now();schedPush();if(S.sess&&S.sess.share)schedLive()}
+  if(lastStr===undefined)lastStr=g;else if(g!==lastStr){lastStr=g;S.ts=Math.max(Date.now(),(S.ts||0)+1);schedPush();if(S.sess&&S.sess.share)schedLive()}
   try{localStorage.setItem(KEY,JSON.stringify(S));if(USER&&DIRTY)queueOfflineSnapshot(null,S.ts||Date.now())}catch(e){}
 }
 function busy(){return S.games.some(Boolean)||S.lineup.length>0}
@@ -5130,10 +5130,13 @@ function clearAuth(){try{localStorage.removeItem('cf-auth-firebase-v1');sessionS
 function api(path,o){
   o=o||{};if(!cfgOk())return Promise.reject(new Error('CourtFlow backend is not configured.'));var h={'Content-Type':'application/json'};
   if(o.tok)h.Authorization='Bearer '+o.tok;if(o.h)for(var k in o.h)h[k]=o.h[k];
-  return fetch(CFG.url.replace(/\/$/,'')+path,{method:o.m||'GET',headers:h,cache:'no-store',body:o.b?JSON.stringify(o.b):undefined}).then(function(r){return r.text().then(function(t){
+  // A stalled mobile request must not hold the entire sync queue indefinitely.
+  var bounded=/^\/rest\/v1\/cf_state(?:_photos)?(?:\?|$)/.test(path)||/^\/auth\/v1\/token\?grant_type=refresh_token$/.test(path);
+  var controller=bounded&&typeof AbortController!=='undefined'?new AbortController():null,timer=controller?setTimeout(function(){controller.abort()},30000):0;
+  return fetch(CFG.url.replace(/\/$/,'')+path,{method:o.m||'GET',headers:h,cache:'no-store',body:o.b?JSON.stringify(o.b):undefined,signal:controller?controller.signal:undefined}).then(function(r){return r.text().then(function(t){
     var j=null;try{j=t?JSON.parse(r.ok?cfMigrateAssetLinks(t):t):null}catch(e){}
     if(!r.ok){var er=new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Error '+r.status));er.status=r.status;throw er}
-    return j})})
+    return j})}).finally(function(){if(timer)clearTimeout(timer)})
 }
 
 /* ===== Permanent player profiles (separate from session rosters) ===== */
@@ -5815,7 +5818,7 @@ function tok(){
   }).catch(function(e){if(e.status===400||e.status===401||e.status===403){clearAuth();location.reload()}throw e}).finally(function(){CF_REFRESH=null});
   return CF_REFRESH;
 }
-function SYNCset(t){SYNC=t;var el=$('#syncst');if(el){el.textContent=t;el.setAttribute('data-state',!navigator.onLine?'offline':/conflict/i.test(t)?'conflict':/sync|saving|retry/i.test(t)?'pending':'synced')}var bar=$('#offline-indicator');if(bar){bar.textContent=!navigator.onLine?'Offline · changes saved on this device':queuedOffline()||DIRTY?'Pending sync · changes saved on this device':t;bar.hidden=!!navigator.onLine&&!queuedOffline()&&!DIRTY}}
+function SYNCset(t){SYNC=t;var el=$('#syncst');if(el){el.textContent=t;el.setAttribute('data-state',!navigator.onLine?'offline':t==='Synced'?'synced':/conflict/i.test(t)?'conflict':'pending')}var bar=$('#offline-indicator');if(bar){bar.textContent=!navigator.onLine?'Offline · changes saved on this device':queuedOffline()||DIRTY?'Pending sync · changes saved on this device':t;bar.hidden=!!navigator.onLine&&!queuedOffline()&&!DIRTY}}
 /* v98: ask the CourtFlow API only for the version stamp (a few bytes). The whole data row is downloaded only when it really changed. */
 function pullMeta(){return tok().then(function(t){return api('/rest/v1/cf_state?select=updated_at&user_id=eq.'+USER.id,{tok:t})}).then(function(r){return r&&r[0]?r[0].updated_at:null})}
 /* True when this device holds saved sessions the cloud copy does not have and that were not deleted/reset on purpose. */
@@ -5823,45 +5826,108 @@ function localHasExtra(c){var have={},dels=sessionDels(S,c),rst=Math.max(S.rstAt
 var LAST_SWEEP=0;
 function sweepSoon(){if(!SWP&&Date.now()-LAST_SWEEP<1800000)return Promise.resolve();LAST_SWEEP=Date.now();return liveSweep()}
 function pull(){return tok().then(async function(t){var path='/rest/v1/cf_state?select=data,updated_at&user_id=eq.'+USER.id,r;try{r=await api(path+'&photo_refs=1',{tok:t})}catch(e){if(e.status!==400)throw e;r=await api(path,{tok:t})}if(!r||!r[0])return null;return {data:await cfPhotoRestore(r[0].data,t),updated_at:r[0].updated_at}})}
-var PUSH_FIRST=0;
-function schedPush(){DIRTY=true;var now=Date.now();if(!PUSH_FIRST)PUSH_FIRST=now;clearTimeout(pt);pt=setTimeout(doPush,Math.max(0,Math.min(8000,PUSH_FIRST+30000-now)));SYNCset(navigator.onLine?'Saving…':'Offline · saved locally')}
-function doPush(force){
-  PUSH_FIRST=0;clearTimeout(pt);
+// A single flight covers both pulling and pushing. Auto-save, foreground/resume,
+// manual sync and timer callbacks join it instead of racing the same cloud token.
+var PUSH_FIRST=0,CF_SYNC_JOB=null,CF_SYNC_FAILURES=0,CF_SYNC_RETRY_AT=0,CF_SYNC_TIMER=null;
+function cfSyncRetryTimer(){
+  clearTimeout(CF_SYNC_TIMER);CF_SYNC_TIMER=null;
+  if(!USER||!navigator.onLine||!CF_SYNC_RETRY_AT)return;
+  CF_SYNC_TIMER=setTimeout(function(){CF_SYNC_TIMER=null;sync()},Math.max(0,CF_SYNC_RETRY_AT-Date.now()));
+}
+function cfSyncErrorLabel(e){
+  var status=e&&e.status,detail=e&&e.message||'';
+  if(status===401||status===403)return 'Sign-in authorization ('+status+')';
+  if(status===413)return 'Saved data too large (413)';
+  if(status===429)return 'Request limit (429)';
+  if(status===507)return 'Photo storage limit (507)';
+  if(status===409)return 'Photo or version conflict (409)';
+  if(status>=500)return 'Server/database error ('+status+')';
+  if(status)return 'Request error ('+status+')';
+  if(e&&e.name==='AbortError')return 'Connection timed out';
+  if(detail==='Cloud version did not advance'||detail==='Cloud version busy')return 'Cloud version conflict';
+  if(/state photo|photo reference/i.test(detail))return 'Player photo unavailable';
+  if(detail==='Local storage unavailable')return 'Device storage unavailable';
+  if(detail==='Match dialog open')return 'Close match dialog to sync';
+  return 'Connection or application error';
+}
+function cfSyncRun(work,manual){
   if(!USER||!cfgOk())return Promise.resolve();
-  if(!navigator.onLine){DIRTY=true;SYNCset('Offline · saved locally');return Promise.resolve()}
+  if(CF_SYNC_JOB)return CF_SYNC_JOB;
+  if(!navigator.onLine){SYNCset('Offline · saved locally');return Promise.resolve()}
+  if(!manual&&CF_SYNC_RETRY_AT>Date.now()){cfSyncRetryTimer();return Promise.resolve()}
+  clearTimeout(CF_SYNC_TIMER);CF_SYNC_TIMER=null;
+  CF_SYNC_JOB=Promise.resolve().then(work).then(function(){
+    CF_SYNC_FAILURES=0;CF_SYNC_RETRY_AT=0;
+  },function(e){
+    CF_SYNC_FAILURES++;
+    var delay=Math.min(240,15*Math.pow(2,Math.min(CF_SYNC_FAILURES-1,4)));
+    CF_SYNC_RETRY_AT=Date.now()+delay*1000;
+    SYNCset(navigator.onLine?'Sync failed · '+cfSyncErrorLabel(e)+' · retry in '+delay+'s':'Offline · saved locally');
+    cfSyncRetryTimer();
+  }).finally(function(){
+    CF_SYNC_JOB=null;
+    // Edits during the upload stay queued and are sent in the next flight.
+    if(USER&&DIRTY&&navigator.onLine&&!CF_SYNC_RETRY_AT){clearTimeout(pt);pt=setTimeout(doPush,1000)}
+  });
+  return CF_SYNC_JOB;
+}
+function schedPush(){
+  DIRTY=true;var now=Date.now();if(!PUSH_FIRST)PUSH_FIRST=now;clearTimeout(pt);
+  pt=setTimeout(doPush,Math.max(0,Math.min(8000,PUSH_FIRST+30000-now),CF_SYNC_RETRY_AT-now));
+  if(!CF_SYNC_RETRY_AT)SYNCset(navigator.onLine?'Saving…':'Offline · saved locally');
+}
+function doPush(force){return cfSyncRun(pushState,force===true)}
+function pushState(){
+  PUSH_FIRST=0;clearTimeout(pt);
   DIRTY=true;SYNCset('Saving…');
   var attempt=function(n){
     var base=CLOUD_AT===undefined?pull().then(function(rm){cfMergeIn(rm)}):Promise.resolve();
     return base.then(function(){
-      var ts=S.ts,snap=JSON.stringify(S);
-      return queueOfflineSnapshot(snap,ts).then(function(){return tok()}).then(function(t){return cfWrite(t,JSON.parse(snap),CLOUD_AT)}).then(function(ok){
-        if(ok){if(S.ts===ts){DIRTY=false;SYNC_CONFLICT=null;return clearOfflineSnapshot().then(function(){SYNCset('Synced')})}SYNCset('New changes pending…');return}
-        if(n>=4)throw new Error('sync busy');
-        return pull().then(function(rm){cfMergeIn(rm);return attempt(n+1)})})})};
-  return attempt(0).catch(function(e){DIRTY=true;SYNCset(navigator.onLine?'Sync failed · will retry':'Offline · saved locally')});
+      var ts=S.ts,snap=JSON.stringify(S),savedSig=sig(),seen=CLOUD_AT;
+      return queueOfflineSnapshot(snap,ts).then(function(){return tok()}).then(function(t){return cfWrite(t,JSON.parse(snap),seen)}).then(function(ok){
+        if(ok){
+          if(S.ts===ts&&sig()===savedSig){
+            DIRTY=false;SYNC_CONFLICT=null;
+            return clearOfflineSnapshot().then(function(){SYNCset(DIRTY||queuedOffline()?'New changes pending…':'Synced')})
+          }
+          SYNCset('New changes pending…');return
+        }
+        if(n>=2)throw new Error('Cloud version busy');
+        return pull().then(function(rm){
+          if((rm?rm.updated_at:null)===seen)throw new Error('Cloud version did not advance');
+          cfMergeIn(rm);return attempt(n+1)
+        })
+      })
+    })
+  };
+  return attempt(0)
 }
-function applyCloud(c){try{sessionStorage.setItem('cf-keepview',JSON.stringify({view:S.view,tab:S.tab}));localStorage.setItem(KEY,JSON.stringify(c))}catch(e){return}location.reload()}
-function sync(force){
-  if(!USER||!cfgOk())return Promise.resolve();
-  if(!navigator.onLine){SYNCset('Offline · saved locally');return Promise.resolve()}
+function applyCloud(c){try{sessionStorage.setItem('cf-keepview',JSON.stringify({view:S.view,tab:S.tab}));localStorage.setItem(KEY,JSON.stringify(c))}catch(e){throw new Error('Local storage unavailable')}location.reload()}
+function sync(force){return cfSyncRun(function(){return pullAndSync(force===true)},force===true)}
+function pullAndSync(force){
   SYNCset('Checking sync…');
-  var cheap=(!force&&CLOUD_AT&&!DIRTY&&!queuedOffline())?pullMeta().catch(function(){return undefined}):Promise.resolve(undefined);
+  var cheap=(!force&&CLOUD_AT&&!DIRTY&&!queuedOffline())?pullMeta():Promise.resolve(undefined);
   return cheap.then(function(stamp){
-    if(stamp!==undefined&&stamp===CLOUD_AT){SYNCset('Synced');return sweepSoon()}   /* nothing changed anywhere: no download */
+    if(stamp!==undefined&&stamp===CLOUD_AT&&!DIRTY&&!queuedOffline()){SYNCset('Synced');return sweepSoon()}
     return pull().then(function(remote){
-    var c=remote&&remote.data,lt=S.ts||0,ct=(c&&c.ts)||0,dirty=DIRTY||queuedOffline(),extra=!!c&&!dirty&&localHasExtra(c);
-    if(c&&!dirty&&!extra&&ct>lt&&!$('#dlg').open){CLOUD_AT=remote.updated_at;applyCloud(c);return}
-    if(c&&(dirty||extra||lt>ct))cfMergeIn(remote);   /* merge (sessions are combined), never blindly overwrite */
-    else if(c&&!(ct>lt))CLOUD_AT=remote.updated_at;
-    else if(!c)CLOUD_AT=null;
-    var pending=dirty||extra||!c||lt>ct;
-    var done=pending?doPush():(SYNCset('Synced'),Promise.resolve());
-    return done.then(function(){if(!DIRTY&&!SYNC_CONFLICT)return sweepSoon()});
-  })}).catch(function(){SYNCset(navigator.onLine?'Sync failed · will retry':'Offline · saved locally')});
+      var c=remote&&remote.data,lt=S.ts||0,ct=(c&&c.ts)||0,dirty=DIRTY||queuedOffline(),extra=!!c&&!dirty&&localHasExtra(c);
+      if(c&&!dirty&&!extra&&ct>lt){
+        if($('#dlg').open)throw new Error('Match dialog open');
+        applyCloud(c);return
+      }
+      if(c&&(dirty||extra||lt>ct))cfMergeIn(remote);
+      else if(c&&!(ct>lt))CLOUD_AT=remote.updated_at;
+      else if(!c)CLOUD_AT=null;
+      var pending=dirty||DIRTY||queuedOffline()||extra||!c||lt>ct;
+      var done=pending?pushState():(SYNCset('Synced'),Promise.resolve());
+      return done.then(function(){if(!DIRTY&&!SYNC_CONFLICT)return sweepSoon()})
+    })
+  })
 }
 function signOut(){
-  var p=DIRTY?doPush().then(function(){return !DIRTY}):Promise.resolve(true);
+  var p=(DIRTY||queuedOffline())?doPush(true).then(function(){return !DIRTY&&!queuedOffline()}):Promise.resolve(true);
   Promise.race([p,new Promise(function(r){setTimeout(function(){r(false)},4000)})]).then(function(ok){
+    if(!ok||DIRTY||queuedOffline()){alert('Changes have not finished syncing. CourtFlow will stay signed in. Wait for Synced before signing out.');return}
     var remote=AUTHS&&navigator.onLine?api('/auth/v1/logout',{m:'POST',tok:AUTHS.at}).catch(function(){}):Promise.resolve();
     return Promise.race([remote,new Promise(function(r){setTimeout(r,3000)})]).then(function(){
       try{if(ok)localStorage.removeItem(KEY)}catch(e){}
@@ -5870,9 +5936,10 @@ function signOut(){
   });
 }
 setInterval(function(){if(!USER||!navigator.onLine)return;if(DIRTY)doPush();if(LD)doLive();if(SWP)liveSweep()},30000);
-window.addEventListener('online',function(){SYNCset('Connection restored · syncing…');sync()});
+window.addEventListener('online',function(){SYNCset('Connection restored · syncing…');sync(true)});
 window.addEventListener('offline',function(){SYNCset('Offline · saved locally')});
 document.addEventListener('visibilitychange',function(){if(document.hidden){if(DIRTY)doPush()}else sync()});
+window.addEventListener('pageshow',function(e){if(e.persisted)sync()});
 
 function fld(l,id,type,ac){return '<label class="fl">'+l+'<input id="'+id+'" type="'+type+'" autocomplete="'+ac+'"'+(type==='email'?' autocapitalize="none" spellcheck="false"':'')+'></label>'}
 function authUI(){
@@ -5928,7 +5995,7 @@ document.addEventListener('click',function(e){if(e.target.closest('[data-auth-re
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='ph-search')drawProfiles();if(e.target&&e.target.id==='hist-search'){HISTQ=e.target.value;var pos=e.target.selectionStart;hist();var q=document.getElementById('hist-search');if(q){q.focus();q.setSelectionRange(pos,pos)}}});
 document.addEventListener('click',function(e){var pa=e.target.closest('[data-pact]');if(pa&&pa.dataset.pact==='relink'){var rp0=PROFILE_ROWS.find(function(x){return x.id===pa.dataset.id});if(rp0)relinkOldRecord(rp0);return}if(pa){var act=pa.dataset.pact;if(act==='bulk'){var cf=ph('directory-csv');if(cf)cf.click()}else if(act==='export'){exportPlayerPool()}else if(act==='invite')createProfileInvite();else if(act==='manual')createManualProfile();else if(act==='edit')showOrganizerProfileForm(pa.dataset.id);else if(act==='remove')removeOrganizerProfile(pa.dataset.id);else if(act==='cancel-form'){var ed=ph('ph-editor');if(ed)ed.remove()}else if(act==='refresh')loadProfiles();else if(act==='copy'){var x=ph('ph-url');if(!x)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){pa.textContent='Copied'});else document.execCommand('copy')}else if(act==='qr'){if(!PROFILE_INVITE){createProfileInvite(showProfileQR);return}showProfileQR()}else if(act==='add')addProfileToSession(pa.dataset.id);else if(act==='unenroll'){rwUnenroll(pa.dataset.id)}else if(act==='hubremove'){rwRemove(pa.dataset.id)}else if(act==='enroll'){var rp=PROFILE_ROWS.find(function(x){return x.id===pa.dataset.id});if(rp){pa.disabled=true;rwEnroll(rp.id,S.memberTags&&S.memberTags[profileTagKey(rp)]||'pay-per-play',rp.display_name)}}return}var b=e.target.closest('[data-au]');if(!b)return;var v=b.dataset.au;
   if(v==='out'){signOut();return}
-  if(v==='sync'){if(SYNC_CONFLICT){if(confirm('A newer cloud copy exists on another device. Keep this device’s local changes and replace the cloud copy? Choose Cancel to download a recovery backup instead.'))sync(true);else recoveryExport()}else sync();return}
+  if(v==='sync'){sync(true);return}
   AM=v;AE='';AN='';authUI();render()});
 document.addEventListener('click',function(e){var p=e.target.closest('[data-player-action]');if(!p)return;var a=p.dataset.playerAction;if(a==='remember'){playerRememberAccess();return}if(a==='install'){playerInstallAction();return}if(a==='entry'||a==='switch'){try{localStorage.removeItem('cf-player-access-token');localStorage.removeItem('cf-player-remember')}catch(x){}location.href=location.pathname;return}});
 document.addEventListener('submit',function(e){if(e.target.id==='ph-organizer-form'){e.preventDefault();saveOrganizerProfile(e.target);return}if(e.target.id==='player-access-form'){e.preventDefault();openPlayerAccessInput();return}if(e.target.id!=='authf')return;e.preventDefault();doAuth(e.target.dataset.mode)});
