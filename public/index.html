@@ -2776,7 +2776,7 @@ function okType(n,t){
 }
 function tsel(i){var v=S.ct[i]||'any';if(v==='rr'){v='any';S.ct[i]='any'}return '<select class="ty" data-ty="'+i+'" aria-label="Match type for court '+(i+1)+'">'+[['any','Open'],['men','Men’s'],['women','Women’s'],['mixed','Mixed']].map(function(t){return '<option value="'+t[0]+'"'+(v===t[0]?' selected':'')+'>'+t[1]+(S.size===4?' Doubles':' Singles')+'</option>'}).join('')+'</select>'}
 function score(i){var s=S.sc[i]||[],a=parseInt(s[0],10),b=parseInt(s[1],10);return isNaN(a)||isNaN(b)?null:[a,b]}
-function logMatch(i,w,s){var g=S.games[i],h=S.size/2;S.hist.unshift({c:i+1,a:g.slice(0,h),b:g.slice(h),w:w,s:s,g:(S.cm[i]&&S.cm[i].grp)||(g.every(isBeg)?'b':'o'),t:(S.cm[i]&&S.cm[i].t)||S.ct[i]||'any',ts:nowMs()});if(S.cm[i]&&S.cm[i].mq)S.hist[0].mq=1;S.hist=S.hist.slice(0,500)}
+function logMatch(i,w,s){var g=S.games[i],h=S.size/2;S.hist.unshift({c:i+1,a:g.slice(0,h),b:g.slice(h),w:w,s:s,g:(S.cm[i]&&S.cm[i].grp)||(g.every(isBeg)?'b':'o'),t:(S.cm[i]&&S.cm[i].t)||S.ct[i]||'any',ts:nowMs()});if(S.cm[i]&&S.cm[i].mq)S.hist[0].mq=1;if(S.cm[i]&&S.cm[i].fr)S.hist[0].fr=1;S.hist=S.hist.slice(0,500)}
 function scin(i,k){var s=S.sc[i]||[];return '<input class="sc" type="number" min="0" max="99" inputmode="numeric" data-sc="'+k+'" data-i="'+i+'" value="'+(s[k]==null?'':s[k])+'" placeholder="Score" aria-label="Team '+(k?'B':'A')+' score">'}
 /* v71: delete one finished match from History and undo its win/loss and rating effects */
 function histDelete(i){
@@ -2878,8 +2878,70 @@ function matchValid(m,g){
 /* Automatic queue previews are not added line-up matches. They reserve only waiting
    players, keep announced teams stable, and never count as games until assigned. */
 function autoNextMode(){return !!S.sess&&!lnLen()&&!S.hadLineup&&!S.sched.length}
-function autoNextKey(){return JSON.stringify([S.sess.start,S.size,S.mode,!!S.sep,S.sgr,skGap(),rotOn(),!!S.lk,S.lkp,S.games.map(function(_,i){return S.ct[i]||'any'})])}
-function autoNextCandidate(t,g,used){
+/* Final Rounds is opt-in and only applies to automatic queue matches.
+   The target is a transition point, not a new mandatory game cap. */
+function finalConfig(){
+  var target=Math.max(2,Math.min(99,Math.floor(+S.frTarget)||6));
+  return {on:S.frEnabled===true,target:target,rounds:Math.max(1,Math.min(target-1,10,Math.floor(+S.frGames)||2)),policy:['strict','flexible','immediate'].indexOf(S.frPolicy)>=0?S.frPolicy:'flexible',separated:S.frSeparated===true}
+}
+function finalTarget(n,f){return capOf(n)||f.target}
+function finalReady(n,C,f){
+  var q=sc0(C,n),target=finalTarget(n,f),threshold=Math.max(1,target-f.rounds);
+  return !!S.p[n]&&!S.p[n].pa&&q.d>=threshold&&q.d+q.a+q.o<target&&!capHit(n,C)
+}
+function finalRankRows(names){
+  var ps=pstats(S.hist);
+  return uq(names).map(function(n){var p=S.p[n],w=p.w||0,l=p.l||0,q=ps[n]||{pf:0,pa:0};
+    return {n:n,w:w,l:l,rate:w/Math.max(1,w+l),pd:q.pf-q.pa,r:p.r||0}
+  }).sort(function(a,b){return b.rate-a.rate||b.w-a.w||b.pd-a.pd||b.r-a.r||a.n.localeCompare(b.n)})
+}
+function finalGender(n,t){return t==='men'?S.p[n].g==='M':t==='women'?S.p[n].g==='W':t==='mixed'?['M','W'].indexOf(S.p[n].g)>=0:true}
+function finalTeams(ns,t,stat,pc){
+  var opts=teamOpts(ns,t).filter(function(pl){return okType(pl,t)&&(!S.lk||!lockCost(pl))}),best=null,cost=Infinity,h=S.size/2;
+  opts.forEach(function(pl){var a=pl.slice(0,h),b=pl.slice(h),rate=function(xs){return xs.reduce(function(v,n){return v+stat.get(n).rate},0)};
+    var v=matchCost(pl,pc)+5000*Math.abs(rate(a)-rate(b));
+    if(v<cost){best=pl;cost=v}
+  });return best
+}
+/* Find a compatible match including the longest-waiting feasible anchor.
+   Rank bands are preferred; Flexible expands to nearby ranks, Strict never
+   expands, and Immediate ranks only those who are actually waiting. */
+function finalCandidate(t,g,used,C,f){
+  var on=new Set(flat(S.games.filter(Boolean))),q=S.queue,wait=q.filter(function(n){return S.p[n]&&!S.p[n].pa&&!on.has(n)&&!capHit(n,C)&&!(used&&used.has(n))}),
+      available=new Set(wait),whole=new Set(q.filter(function(n){return S.p[n]&&!S.p[n].pa&&!on.has(n)&&!capHit(n,C)})),
+      pool=uq(present()).filter(function(n){return finalReady(n,C,f)}),N=S.size;
+  if(wait.length<N||pool.filter(function(n){return available.has(n)&&(!g||elig(n,g))&&finalGender(n,t)}).length<N)return null;
+  var stats=finalRankRows(pool),stat=new Map(stats.map(function(r){return [r.n,r]})),pc=pairCounts();
+  var anchors=wait.filter(function(n){return stat.has(n)&&(!g||elig(n,g))&&finalGender(n,t)}).sort(function(a,b){return cmpQ(a,b)||q.indexOf(a)-q.indexOf(b)});
+  for(var ai=0;ai<anchors.length;ai++){
+    var an=anchors[ai],grp=g||(S.mode==='skill'?'o':isBeg(an)?'b':'o');
+    var groups=f.separated&&sepOn()?sgList(an):[0];
+    for(var gi=0;gi<groups.length;gi++){
+      var sg=groups[gi],ranked=stats.map(function(x){return x.n}).filter(function(n){return elig(n,grp)&&finalGender(n,t)&&(!sg||sgIn(n,sg))&&(f.policy!=='immediate'||available.has(n))});
+      var ix=ranked.indexOf(an),band=Math.floor(ix/N),indices=new Map(ranked.map(function(n,i){return [n,i]}));
+      var eligible=ranked.filter(function(n){return available.has(n)&&(f.policy!=='strict'||Math.floor(indices.get(n)/N)===band)}).sort(function(a,b){
+        return (f.policy==='immediate'?0:Number(Math.floor(indices.get(a)/N)!==band)-Number(Math.floor(indices.get(b)/N)!==band))||
+          Math.abs(indices.get(a)-ix)-Math.abs(indices.get(b)-ix)||indices.get(a)-indices.get(b)
+      }),ok=new Set(eligible);
+      if(eligible.length<N||(t==='mixed'&&(eligible.filter(function(n){return S.p[n].g==='M'}).length<N/2||eligible.filter(function(n){return S.p[n].g==='W'}).length<N/2)))continue;
+      // Keep waiting locked partners together, or defer their selection.
+      function unit(n){var mate=S.lk&&N===4?lockMate(n):'';return mate&&whole.has(mate)?(ok.has(mate)?[n,mate]:null):[n]}
+      function add(xs,us){if(!us)return null;var ys=uq(xs.concat(us));if(ys.length>N)return null;
+        if(t==='mixed'&&(ys.filter(function(n){return S.p[n].g==='M'}).length>N/2||ys.filter(function(n){return S.p[n].g==='W'}).length>N/2))return null;
+        return ys}
+      function find(xs,start){
+        if(xs.length===N)return finalTeams(xs,t,stat,pc);
+        for(var j=start;j<eligible.length;j++){var n=eligible[j];if(xs.indexOf(n)>=0)continue;var ys=add(xs,unit(n));if(!ys)continue;var r=find(ys,j+1);if(r)return r}
+        return null
+      }
+      var seed=add([],unit(an)),pl=seed&&find(seed,0);
+      if(pl)return {pl:pl,grp:grp,t:t,sg:sg,fr:1}
+    }
+  }
+  return null
+}
+function autoNextKey(){var k=[S.sess.start,S.size,S.mode,!!S.sep,S.sgr,skGap(),rotOn(),!!S.lk,S.lkp,S.games.map(function(_,i){return S.ct[i]||'any'})],f=finalConfig();if(f.on)k.push(f);return JSON.stringify(k)}
+function normalNextCandidate(t,g,used){
   var ix=sel(t,g,used);if(!ix)return null;
   var pl=teams(ix.map(function(i){return S.queue[i]}),t);
   if(!pl||pl.length!==S.size)return null;
@@ -2887,13 +2949,27 @@ function autoNextCandidate(t,g,used){
   var sg=sepOn()?sgList(pl[0]).find(function(k){return pl.every(function(n){return sgIn(n,k)})}):0;
   return {pl:pl,grp:grp,t:t,sg:sg||0}
 }
+function autoNextCandidate(t,g,used){
+  var f=finalConfig();if(!f.on||!autoNextMode())return normalNextCandidate(t,g,used);
+  var C=scount(),fr=finalCandidate(t,g,used,C,f),excluded=new Set(used||[]);
+  S.queue.forEach(function(n){if(finalReady(n,C,f))excluded.add(n)});
+  var normal=normalNextCandidate(t,g,excluded);
+  if(fr&&normal){
+    // Earlier-stage players retain the existing waiting-time priority.
+    var first=function(m){return m.pl.slice().sort(cmpQ)[0]};
+    return cmpQ(first(normal),first(fr))<0?normal:fr
+  }
+  return fr||normal||(f.policy==='strict'?null:normalNextCandidate(t,g,used))
+}
 function autoUpcoming(){
   if(!autoNextMode()){delete S.autoNext;return []}
   var key=autoNextKey(),old=S.autoNext,rows=[],used=new Set(),on=new Set(flat(S.games.filter(Boolean))),C=scount();
   if(old&&old.key===key&&Array.isArray(old.rows))old.rows.slice(0,2).forEach(function(m){
     if(!m||!Array.isArray(m.pl)||m.pl.length!==S.size||new Set(m.pl).size!==S.size)return;
     if(!m.pl.every(function(n){return S.p[n]&&!S.p[n].pa&&!used.has(n)&&!on.has(n)&&S.queue.indexOf(n)>=0&&!capHit(n,C)&&elig(n,m.grp)}))return;
-    if(!okType(m.pl,m.t)||(sepOn()&&!sgList(m.pl[0]).some(function(k){return m.pl.every(function(n){return sgIn(n,k)})})))return;
+    var f=finalConfig();
+    if(m.fr&&(!f.on||!m.pl.every(function(n){return finalReady(n,C,f)})))return;
+    if(!okType(m.pl,m.t)||(sepOn()&&(!m.fr||f.separated)&&!sgList(m.pl[0]).some(function(k){return m.pl.every(function(n){return sgIn(n,k)})})))return;
     rows.push(m);m.pl.forEach(function(n){used.add(n)})
   });
   // Empty courts first, then the running court most likely to finish first. With
@@ -2915,11 +2991,11 @@ function autoUpcoming(){
 function liveNext(g,c){
   if(lnLen()||S.hadLineup||avN()<S.size)return null;
   var t=S.ct[c]||'any',rows=autoNextMode()?autoUpcoming():[],m=rows.find(function(x){return x.grp===g&&okType(x.pl,t)});
-  if(m)return {kind:'queue',pl:m.pl.slice(),grp:g,sg:m.sg,count:null};
+  if(m)return {kind:'queue',pl:m.pl.slice(),grp:g,sg:m.sg,fr:m.fr||0,count:null};
   // A different court type or an explicit group choice can use other waiting
   // players, but must not steal players from either announced match.
   var used=new Set(flat(rows.map(function(x){return x.pl}))),d=autoNextCandidate(t,g,used);
-  return d?{kind:'queue',pl:d.pl,grp:g,sg:d.sg,count:null}:null}
+  return d?{kind:'queue',pl:d.pl,grp:g,sg:d.sg,fr:d.fr||0,count:null}:null}
 function nextFor(g,c){
   if(lnLen()||S.hadLineup){var ks=lineupElig(g);return ks.length?{kind:'lineup',m:S.lineup[ks[0]],pl:S.lineup[ks[0]].pl.slice(),grp:g,count:ks.length}:null}
   return liveNext(g,c)}
@@ -2979,11 +3055,11 @@ document.addEventListener('input',function(e){if(e.target&&e.target.id==='capall
 document.addEventListener('change',function(e){var t=e.target;if(!t||!t.dataset||t.dataset.mqc===undefined)return;var c=parseInt(t.value,10),i=+t.dataset.mqc;if(!(c>=0))return;var r=mqToCourt(i,c);msg(r.ok?'Court '+(c+1)+': Marquee match assigned. Press Start Game when ready.':r.msg);save();render()});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.mvto!==undefined){e.preventDefault();var bt=e.target.parentNode.parentNode.querySelector('[data-a="lpos"]');if(bt)bt.click()}});
 function unp(n){return '<span class="unp"'+(isFounding(n)?' data-fm="1"':'')+'>'+esc(n)+fmStar(n)+' '+starsH(lvN(n))+'</span>'}
-function autoNextLabel(m,i){return 'Match '+(i+1)+' · '+(m.grp==='b'?'Beginner':S.mode==='skill'?'Skill Match':'Open Skill')+(m.t==='men'?' · Men’s':m.t==='women'?' · Women’s':m.t==='mixed'?' · Mixed':'')+(m.sg?' · G'+m.sg:'')}
+function autoNextLabel(m,i){return 'Match '+(i+1)+' · '+(m.fr?'Final Round':m.grp==='b'?'Beginner':S.mode==='skill'?'Skill Match':'Open Skill')+(m.t==='men'?' · Men’s':m.t==='women'?' · Women’s':m.t==='mixed'?' · Mixed':'')+(m.sg?' · G'+m.sg:'')}
 function upNextHTML(){var pv=lpreview(),rows=[];['b','o'].forEach(function(g){var gi=gidx(g),i=gi[0],va=gi.filter(function(k){return matchValid(S.lineup[k],g)&&!lockedM(S.lineup[k])});if(va.length)i=va[0];if(i===undefined)return;var p=pv[i];if(!Array.isArray(p))return;var h=p.length/2,bn=va.length?'':blockNote(S.lineup[i]);rows.push('<div class="upr"><span class="unl">'+(g==='b'?'Beginner':'Open Skill')+'</span><div class="nb-m upnext-match"><span class="nt a"><em>TEAM A</em>'+p.slice(0,h).map(unp).join('')+'</span><i>VS</i><span class="nt b"><em>TEAM B</em>'+p.slice(h).map(unp).join('')+'</span></div>'+vbtn('l',i,'','Announce the up next match')+(bn?'<p class="lbn upwait">Can’t start yet: '+esc(bn)+'.</p>':'')+'</div>')});
   if(autoNextMode())autoUpcoming().forEach(function(m,i){var h=m.pl.length/2;rows.push('<div class="upr"><span class="unl">'+autoNextLabel(m,i)+'</span><div class="nb-m upnext-match"><span class="nt a"><em>TEAM A</em>'+m.pl.slice(0,h).map(unp).join('')+'</span><i>VS</i><span class="nt b"><em>TEAM B</em>'+m.pl.slice(h).map(unp).join('')+'</span></div>'+vbtn('u',i,'','Announce upcoming match '+(i+1))+'</div>')});
   var mqs=mqList().filter(function(k){var m=S.lineup[k];return m&&m.pl&&m.pl.every(Boolean)&&!lockedM(m)}).map(function(k){var m=S.lineup[k],h=m.pl.length/2;return '<button type=\"button\" class=\"sec mqun\" data-a=\"mqnext\" data-i=\"'+k+'\">✦ Send Marquee to Up Next: '+esc(m.pl.slice(0,h).join(' & '))+' vs '+esc(m.pl.slice(h).join(' & '))+'</button>'}).join('');
-  return '<div class=\"unx\"><h3>Up Next</h3>'+(rows.length?rows.join(''):'<p class="lbn">'+(autoNextMode()?'Waiting for enough eligible players to prepare the next match.':'No match is lined up yet. Tap Add Matches below.')+'</p>')+mqs+'</div>'}
+  return '<div class=\"unx\"><h3>Up Next</h3>'+(rows.length?rows.join(''):'<p class="lbn">'+(autoNextMode()?(finalConfig().on&&finalConfig().policy==='strict'?'Waiting for a compatible Final Round rank band or a normal match.':'Waiting for enough eligible players to prepare the next match.'):'No match is lined up yet. Tap Add Matches below.')+'</p>')+mqs+'</div>'}
 function annTxt(pl){var h=pl.length/2;return cfJ(pl.slice(0,h))+', versus. '+cfJ(pl.slice(h))+'.'}
 /* iPad / iPhone: speech can stay on the device speaker while a Bluetooth speaker is connected. Setting the page's audio session to 'playback' and playing a silent clip
    (inside the tap) makes iOS treat the page as media playback, so the sound follows the connected Bluetooth or AirPlay speaker. */
@@ -3091,10 +3167,10 @@ function assignCourt(c,g,startNow,manualMarquee){
     S.queue=S.queue.filter(function(n){return pl.indexOf(n)<0});
     if(d.kind==='lineup'){var k=S.lineup.indexOf(d.m);if(k<0)throw new Error('match gone');S.lineup.splice(k,1);if(!lnLen())S.hadLineup=true}
     var wt=nowMs(),wsq=(S.wseq=(S.wseq||0)+1);S.wl=S.wl||[];pl.forEach(function(n){S.wl.push([wt,wsq,c+1,n,Math.round(waitActive(n,wt)/1000)])});
-    pl.forEach(function(n){waitStop(n)});S.games[c]=pl.slice();S.cm[c]={ws:wsq,id:d.m&&d.m.id||null,sg:(sepOn()&&((d.m&&d.m.sg)||d.sg))||0,grp:g,src:d.kind,t:(d.m&&d.m.t)||S.ct[c]||'any',mq:(d.m&&d.m.mq)?1:0};S.em[c]=false;
+    pl.forEach(function(n){waitStop(n)});S.games[c]=pl.slice();S.cm[c]={ws:wsq,id:d.m&&d.m.id||null,sg:(sepOn()&&((d.m&&d.m.sg)||d.sg))||0,fr:d.fr?1:0,grp:g,src:d.kind,t:(d.m&&d.m.t)||S.ct[c]||'any',mq:(d.m&&d.m.mq)?1:0};S.em[c]=false;
     S.hd[c]=-1;/* assigned, NOT started: the organizer presses Start Game */
     var all=present();if(new Set(all).size!==all.length)throw new Error('duplicate player');
-    return {ok:true,court:c,grp:g,pl:pl.slice(),msg:'Court '+(c+1)+': next '+GL[g]+' match assigned.'}
+    return {ok:true,court:c,grp:g,pl:pl.slice(),msg:'Court '+(c+1)+': '+(d.fr?'Final Round':'next '+GL[g])+' match assigned.'}
   }catch(e){restA(snap);return fail('error','Couldn’t assign that match, so nothing was changed. Please try again.')}
   finally{ALOCK=false}}
 /* Every new assignment asks which lineup to use (nothing is remembered). With exactly one eligible lineup it is used automatically. */
@@ -4234,7 +4310,7 @@ function pm(q){var p=S.p[q];if(!p)return '';var g=p.g==='M'?'Man':p.g==='W'?'Wom
 function mu(n,o){o=o||{};var h=n.length/2,t=function(a,k,x,off){return '<div class="mt '+k+'"><span class="tl">Team '+k.toUpperCase()+'</span><ul>'+a.map(function(q,j){return '<li'+(isFounding(q)?' data-fm="1"':'')+(o.e?' class="ed" data-a="epk" data-k="'+o.e.k+'" data-i="'+o.e.i+'" data-s="'+(off+j)+'" role="button" tabindex="0" title="Tap to replace this player" aria-label="Replace '+esc(q)+'"':'')+'>'+esc(q)+fmStar(q)+(o.d?pm(q):(o.s?'<small class="pm">'+starsH(lvN(q))+'</small>':''))+'</li>'}).join('')+'</ul>'+(x||'')+'</div>'};return '<div class="mu">'+t(n.slice(0,h),'a',o.a,0)+'<span class="vsb">vs</span>'+t(n.slice(h),'b',o.b,h)+'</div>'}
 function mcard(m,idx,tot){var t=function(a,k){var w=m.w===k.toUpperCase();return '<div class="mt '+k+(w?' win':' lose')+'"><span class="tl">Team '+k.toUpperCase()+'</span><ul>'+a.map(function(q){return '<li'+(isFounding(q)?' data-fm="1"':'')+'>'+esc(q)+fmStar(q)+'</li>'}).join('')+'</ul>'+(w?'<em class="wbd">Winner</em>':'')+'</div>'};
   var mid=m.s?'<div class="mid"><span class="'+(m.w==='A'?'wn':'')+'">'+m.s[0]+'</span><i>–</i><span class="'+(m.w==='B'?'wn':'')+'">'+m.s[1]+'</span></div>':'<span class="vsb">vs</span>';
-  return '<li class="mc'+(m.mq?' mq':'')+'"><div class="mh"><b>Match '+tot+'</b><span class="chip">Court '+m.c+'</span>'+(m.g?'<span class="chip">'+GL[m.g]+'</span>':'')+(m.t==='rr'?'<span class="chip">Round Robin</span>':'')+(m.mq?mqBadge(1):'')+(idx===0?'<span class="chip nw">Latest</span>':'')+'</div><div class="mu">'+t(m.a,'a')+mid+t(m.b,'b')+'</div></li>'}
+  return '<li class="mc'+(m.mq?' mq':'')+'"><div class="mh"><b>Match '+tot+'</b><span class="chip">Court '+m.c+'</span>'+(m.g?'<span class="chip">'+GL[m.g]+'</span>':'')+(m.t==='rr'?'<span class="chip">Round Robin</span>':'')+(m.mq?mqBadge(1):'')+(m.fr?'<span class="chip">Final Round</span>':'')+(idx===0?'<span class="chip nw">Latest</span>':'')+'</div><div class="mu">'+t(m.a,'a')+mid+t(m.b,'b')+'</div></li>'}
 function lcounts(g){var C=scount(),act=activeNames().filter(function(n){return !g||elig(n,g)});if(!act.length)return '';
   var now0=nowMs(),wms={};act.forEach(function(n){wms[n]=waitActive(n,now0)});var k=act.slice().sort(function(a,b){return sc0(C,b).d-sc0(C,a).d||wms[b]-wms[a]||a.localeCompare(b)}),v=k.map(function(n){return sc0(C,n).d}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v);
   return '<div class="pcnt"><b>Matches Per Player</b><p class="lbn">Most completed matches first, then longest waiting. '+(lo===hi?'Everyone has completed '+lo+(lo===1?' match.':' matches.'):'Players have completed '+lo+' to '+hi+' matches.')+'</p><div class="ppl" role="table" aria-label="Matches per player"><div class="ppl-r ppl-h" role="row"><span>Player</span><span>Level</span><span>Done</span><span>Waiting</span><span>Live</span><span>Next</span></div>'+k.map(function(n){var c=sc0(C,n),wt=fmtWt(waitActive(n,nowMs()));return '<div class="ppl-r" role="row" title="'+c.d+' completed, '+c.o+' live, '+c.u+' upcoming"><span class="ppl-n"><span class="ppl-nm">'+esc(n)+fmStar(n)+'</span><small class="ppl-sub">Live '+c.o+' · Next '+c.u+'</small></span><span class="ppl-lv">'+starsH(lvN(n))+'</span><strong class="ppl-d">'+c.d+'</strong><span class="ppl-w lw" data-wp="'+esc(n)+'">'+wt+'</span><span>'+c.o+'</span><span>'+c.u+'</span></div>'}).join('')+'</div></div>'}
@@ -4961,6 +5037,16 @@ function fsOff(){FS=false;try{if(document.fullscreenElement||document.webkitFull
 function fsChg(){if(FS&&FSAPI&&!document.fullscreenElement&&!document.webkitFullscreenElement){FS=false;FSAPI=false;try{if(WL){WL.release();WL=null}}catch(e){}render()}}
 document.addEventListener('fullscreenchange',fsChg);document.addEventListener('webkitfullscreenchange',fsChg);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&FS&&!FSAPI){fsOff();render()}});
+function finalSettingsHTML(){
+  var f=finalConfig(),step=function(a,n,lo,hi){return '<div class="settings-stepper"><button data-a="'+a+'" data-v="-1" aria-label="Decrease"'+(n<=lo?' disabled':'')+'>−</button><b>'+n+'</b><button data-a="'+a+'" data-v="1" aria-label="Increase"'+(n>=hi?' disabled':'')+'>+</button></div>'};
+  var h='<div class="sksub"><div class="skrow"><div><b>Ranking-based final rounds</b><small>Automatic queue matches switch to session rankings near each player’s game target. Existing manual line-ups take priority.</small></div>'+swH('fr-enable',f.on,'Enable Final Rounds')+'</div>';
+  if(f.on)h+='<div class="skrow"><div><b>Target games per player</b><small>Used when no individual game limit is set. This is not a game cap.</small></div>'+step('fr-target',f.target,2,99)+'</div>'+
+    '<div class="skrow"><div><b>Final ranking games</b><small>After '+(f.target-f.rounds)+' completed games at the default target. Individual limits override the target.</small></div>'+step('fr-games',f.rounds,1,Math.min(10,f.target-1))+'</div>'+
+    '<div class="skrow"><div><b>Availability</b><small>Strict waits for the rank band; Flexible expands to nearby ranks and falls back to normal matches; Immediate uses the closest available players.</small></div></div><div class="seg settings-mode-options">'+[['strict','Strict'],['flexible','Flexible'],['immediate','Immediate']].map(function(p){return '<button data-a="fr-policy" data-v="'+p[0]+'" aria-pressed="'+(f.policy===p[0])+'">'+p[1]+'</button>'}).join('')+'</div>'+
+    '<div class="skrow"><div><b>Retain Skill Separated</b><small>Off allows different skill levels to meet in Final Rounds. Beginner/Open groups in other modes remain separate.</small></div>'+swH('fr-sep',f.separated,'Retain Skill Separated in Final Rounds')+'</div>'+
+    '<p class="lbn">Final Round ranking: win percentage, wins, point differential, then rating. Rotation and waiting time still apply. Ordinary leaderboard rankings are unchanged.</p>';
+  return h+'</div>'
+}
 function render(){
   CAPCV=null;if(S.sess)capSync();
   if(FS&&(S.tab!=='play'||S.view!=='session'||!S.sess))fsOff();
@@ -4977,6 +5063,7 @@ function render(){
     R('Courts','Number of courts available for this session.',G('<button data-a="courts" data-v="-1" aria-label="Fewer courts">−</button><b>'+S.courts+'</b><button data-a="courts" data-v="1" aria-label="More courts">+</button>','settings-stepper'),0,'setting-courts')+
     R('Format','Choose singles or doubles play.',G(b('fmt',4,'Doubles',S.size===4)+b('fmt',2,'Singles',S.size===2)),0,'setting-format')+
     R('Match Mode',HINT[S.mode]||HINT.balanced,G([['balanced','SmartFlow'],['line','FIFO'],['skill','Skill Match'],['record','Win/Loss']].map(function(m){return b('mode',m[0],m[1],S.mode===m[0])}).join(''),'settings-mode-options')+skillSubHTML(),3,'setting-mode')+
+    R('Final Rounds','Optional competitive finish.',finalSettingsHTML(),3,'setting-mode setting-final')+
     R('Partner & Opponent Rotation','Strict: searches all eligible active players and prioritizes new teammates and opponents while respecting waiting time, rest, game limits and match type. Repeats may still be necessary. Standard: repeated partners and opponents are only discouraged.',G([['on','Strict'],['off','Standard']].map(function(m){return b('rot',m[0],m[1],(m[0]==='on')===rotOn())}).join(''),'settings-mode-options'),3,'setting-mode setting-rot')+
     R('Lock In Partners','Locked pairs always play on the same team and are lined up together. Applies to matches created from now on: tap Generate or Add matches again to apply it to matches already lined up. Doubles only. In a Mixed match two players of the same gender cannot be teammates.',lockHTML(),3,'setting-mode setting-lock')+
     R('Auto-Assign Line-Up to Courts','ON: when a match ends and you pick the winner, the next line-up match is put on that court automatically. OFF: the court stays empty until you tap Use Court / Use This Court or Pick Players.',T('autoasg',autoAsgOn(),'Auto-assign line-up to courts'),0,'setting-autoasg')+
@@ -4985,7 +5072,7 @@ function render(){
   var h=S.size/2,html='';
   var foot=function(i){return '<div class="cf"><button class="link" data-a="cmq" data-i="'+i+'">'+(S.cm[i]&&S.cm[i].mq?'Remove Marquee Tag':'Tag as Marquee Match')+'</button><button class="link" data-a="ret" data-i="'+i+'">Return Match to Line Up</button><button class="link" data-a="emp" data-i="'+i+'">Make Court Empty</button></div>'};
   S.games.forEach(function(g,i){var hd=g?S.hd[i]||0:0;if(!g){S.hd[i]=0;S.cm[i]=null}S.ends[i]=g&&!hd?(S.ends[i]||(S.mins?Date.now()+S.mins*60000:-1)):0;S.cs[i]=g&&!hd?(S.cs[i]||nowMs()):0;if(!g)S.sc[i]=null;
-    var hh='<div class="ch"><b>Court '+(i+1)+'</b>'+tsel(i)+(g&&S.cm[i]?'<span class="chip">'+GL[S.cm[i].grp]+'</span>'+(sepOn()&&S.cm[i].sg?sgChip(S.cm[i].sg):''):'')+(g&&S.cm[i]&&S.cm[i].mq?mqBadge(1):'')+(g?vbtn('c',i,'','Announce the match on Court '+(i+1)):'');
+    var hh='<div class="ch"><b>Court '+(i+1)+'</b>'+tsel(i)+(g&&S.cm[i]?'<span class="chip">'+GL[S.cm[i].grp]+'</span>'+(sepOn()&&S.cm[i].sg?sgChip(S.cm[i].sg):''):'')+(g&&S.cm[i]&&S.cm[i].mq?mqBadge(1):'')+(g&&S.cm[i]&&S.cm[i].fr?'<span class="chip">Final Round</span>':'')+(g?vbtn('c',i,'','Announce the match on Court '+(i+1)):'');
     if(g&&hd){
       html+='<section class="court held'+(S.cm[i]&&S.cm[i].mq?' mq':'')+'">'+hh+(hd>0?'<span class="hc" data-end="'+hd+'"></span>':'')+'</div><div class="surf">'+mu(g,{s:1,e:{k:'c',i:i}})+'</div><div class="row"><button class="btn go" data-a="go" data-i="'+i+'">Start Game</button></div>'+foot(i)+'</section>';
     }else if(g){
@@ -5041,6 +5128,11 @@ document.addEventListener('click',function(e){
   
   else if(a==='mode')S.mode=v;
   else if(a==='rot')S.rot=(v==='on');
+  else if(a==='fr-enable')S.frEnabled=(v==='true');
+  else if(a==='fr-target'){var fc=finalConfig();S.frTarget=Math.max(2,Math.min(99,fc.target+(+v)));S.frGames=Math.min(fc.rounds,S.frTarget-1)}
+  else if(a==='fr-games'){var fc2=finalConfig();S.frGames=Math.max(1,Math.min(10,fc2.target-1,fc2.rounds+(+v)))}
+  else if(a==='fr-policy'){if(['strict','flexible','immediate'].indexOf(v)>=0)S.frPolicy=v}
+  else if(a==='fr-sep')S.frSeparated=(v==='true');
   else if(a==='autoasg'){S.autoAsg=(v==='true'||v===true);msg(S.autoAsg?'Auto-assign is ON: a finished court gets the next line-up match automatically.':'Auto-assign is OFF: a finished court stays empty until you fill it.')}
   else if(a==='lk'){S.lk=(v==='on');S.asig=undefined}
   else if(a==='lkadd'){var l1=$('#lk1'),l2=$('#lk2'),lerr=lockAdd(l1&&l1.value,l2&&l2.value);if(lerr){msg(lerr);return}msg('Partners locked. Tap Generate or Add matches to apply it to the line-up.')}
