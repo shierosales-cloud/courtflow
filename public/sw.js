@@ -2,7 +2,7 @@
  * Never resolve respondWith() with undefined: Safari requires a Response.
  */
 'use strict';
-var CACHE_NAME = 'courtflow-safe-sync-v4';
+var CACHE_NAME = 'courtflow-auto-up-next-v5';
 var CORE_FILES = [
   './',
   'index.html',
