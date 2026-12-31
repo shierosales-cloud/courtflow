@@ -17,7 +17,12 @@ const RATINGS = new Set([
 ]);
 const LIVE_JOIN = `FROM cf_live l
   JOIN cf_state s ON s.user_id = l.user_id
-  WHERE l.code = ?1 AND json_extract(s.data, '$.sess.share') = l.code`;
+  WHERE l.code = ?1 AND (json_extract(s.data, '$.sess.share') = l.code
+    OR EXISTS (SELECT 1 FROM json_each(s.data, '$.clubEvents') ce
+      WHERE json_type(s.data, '$.clubEvents') = 'array'
+        AND CASE WHEN ce.type = 'object' THEN json_extract(ce.value, '$.share') END = l.code
+        AND CASE WHEN ce.type = 'object' THEN json_extract(ce.value, '$.phase') END = 'play'
+        AND COALESCE(CASE WHEN ce.type = 'object' THEN json_extract(ce.value, '$.end') END, 0) = 0))`;
 const OWN_FEEDBACK = `EXISTS (
   SELECT 1 FROM cf_state s
   JOIN json_each(s.data, '$.sessions') j

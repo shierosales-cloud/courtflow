@@ -593,6 +593,16 @@ async function profilesEndpoint(
     return json(result.results);
   }
 
+  if (select === "id,display_name,level,gender" &&
+      url.searchParams.get("order") === "display_name.asc" &&
+      !url.searchParams.has("id")) {
+    const result = await env.DB.prepare(
+      `SELECT id, display_name, level, gender FROM cf_player_profiles
+       WHERE owner_id = ? ORDER BY display_name ASC`,
+    ).bind(uid).all();
+    return json(result.results);
+  }
+
   if (
     select ===
       "id,display_name,full_name,level,gender,whatsapp,photo,birthday,created_at" &&
